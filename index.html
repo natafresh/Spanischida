@@ -34,7 +34,7 @@ body{margin:0;background:var(--paper);color:var(--ink);font:400 18px/1.45 var(--
 @media (max-width:560px){.st span{display:none}.st{padding:3px}}
 </style>
 <header class="top">
-<div class="wrap bar"><button class="file" id="brand" data-a="home">MI ESPAÑOL A1</button><span class="hdr"><button class="dbtn" id="spbtn" data-a="speed" aria-pressed="false">Despacio</button><button class="dbtn" id="debtn" data-a="de" aria-pressed="false">Deutsch</button><button class="dbtn" id="stopbtn" data-a="stopaudio" aria-label="Parar el audio" title="Parar / Stopp">■ Parar</button></span></div>
+<div class="wrap bar"><button class="file" id="brand" data-a="home">MI ESPAÑOL A1</button><span class="hdr"><button class="dbtn" id="spbtn" data-a="speed" aria-pressed="false">Despacio</button><button class="dbtn" id="debtn" data-a="de" aria-pressed="false">Deutsch</button></span></div>
 <div class="wrap"><nav id="nav" aria-label="Estaciones"></nav></div>
 </header>
 <style>
@@ -133,6 +133,7 @@ h1 .g,h2 .g{font-size:.5em;font-weight:600}
 .recing{display:flex;align-items:center;gap:10px;font:700 20px var(--display);color:var(--bad);margin:8px 0}
 .recing i{width:16px;height:16px;border-radius:50%;background:var(--bad);animation:bl 1s infinite}
 @keyframes bl{50%{opacity:.25}}
+.say.stop{border-color:var(--stamp);color:var(--stamp);vertical-align:middle}
 .hdr{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.hdr .dbtn{padding-inline:10px}
 .stars{display:inline-flex;gap:2px}.stars i{font-style:normal;font-size:22px;line-height:1;color:var(--line);-webkit-text-stroke:1px var(--muted)}.stars i.on{color:var(--sun);-webkit-text-stroke:1px #B7791F}
 .items{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:320px}
@@ -232,7 +233,7 @@ const buildAnim=()=>({
 });
 let _ANIM=null;const ANIM=()=>_ANIM||(_ANIM=buildAnim());
 const idleFrame=k=>ANIM()[k][0].html;
-const animCard=(k,title)=>`<div class="anim"><h3>${title}</h3><div class="stage" id="stage">${idleFrame(k)}</div><div class="cap" id="cap"></div><div class="dots" id="dots">${ANIM()[k].map(()=>'<i></i>').join('')}</div><p><button class="btn pulse" id="animgo" data-a="anim" data-k="${k}">▶ ${L('Ver y escuchar','Ansehen und anhören')}</button></p></div>`;
+const animCard=(k,title)=>`<div class="anim"><h3>${title}</h3><div class="stage" id="stage">${idleFrame(k)}</div><div class="cap" id="cap"></div><div class="dots" id="dots">${ANIM()[k].map(()=>'<i></i>').join('')}</div><p><button class="btn pulse" id="animgo" data-a="anim" data-k="${k}">▶ ${L('Ver y escuchar','Ansehen und anhören')}</button> ${stopBtn()}</p></div>`;
 let AN=0;
 async function playAnim(k){
   const my=++AN;const fr=ANIM()[k];
@@ -311,6 +312,7 @@ async function sayP(text,rate){
   if(synth){await new Promise(res=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='es-ES';u.rate=r;const v=bestVoice(speechSynthesis.getVoices());if(v)u.voice=v;u.rate=S.fast?1:.92;u.onend=res;u.onerror=res;speechSynthesis.speak(u);setTimeout(res,12000);}catch(e){res();}});}
 }
 const say=(t,r)=>{sayP(t,r);};
+const stopBtn=()=>`<button class="say stop" data-a="stopaudio">■ ${L('Parar','Stopp')}</button>`;
 let PLAYER=null;
 function playUrl(u){if(PLAYER)PLAYER.pause();PLAYER=new Audio(u);PLAYER.play().catch(()=>{});}
 /* stop everything that is sounding: voice, animations, dialogue, recordings */
@@ -368,6 +370,7 @@ ${steps([['👆','Toca una tarjeta','Tippe auf eine Karte'],['⏺️','Graba','N
 ${E.rec==='rec'?`<button class="btn" data-a="recstop">■ ${L('Parar','Stopp')}</button>`:`<button class="btn" data-a="recgo" ${ph&&E.rec!=='wait'?'':'disabled'}>● ${L('Grabar','Aufnehmen')}</button>`}
 ${ph?`<button class="say" data-a="say" data-t="${esc(ph)}">${spk}<span>${L('Modelo','Vorbild')}</span></button>`:''}
 ${ph&&REC.urls[ph]?`<button class="say" data-a="recplay">${spk}<span>${L('Mi voz','Meine Stimme')}</span></button>`:''}
+${ph&&E.rec!=='rec'?stopBtn():''}
 </div>
 ${E.rec==='rec'?`<p class="recing"><i></i>${L('Grabando…','Aufnahme läuft …')} <span id="reccount">${E.left||8}</span> s</p>`:''}
 ${E.rec==='wait'?`<p class="note">${L('Permite el micrófono si el navegador lo pide.','Erlaube das Mikrofon, wenn der Browser fragt.')}</p>`:''}
@@ -430,7 +433,7 @@ ${recPanel()}
 <h1>${L('¿Qué imagen es?','Welches Bild passt?')}</h1>
 <p class="lead">${L(`Pregunta ${s.i+1} de ${s.seq.length}. Escucha y toca la imagen.`,`Frage ${s.i+1} von ${s.seq.length}. Hör zu und tippe auf das Bild.`)}</p>
 <p class="note">${L('Escucha y toca la imagen.  ☀️ mañana · 🌤️ tarde · 🌙 noche','Hör zu und tippe auf das Bild.  ☀️ Morgen · 🌤️ Nachmittag · 🌙 Nacht')}</p>
-<p><button class="say big" data-a="say" data-t="${esc(g.es)}">${spk}<span>${L('Escuchar','Anhören')}</span></button></p>
+<p><button class="say big" data-a="say" data-t="${esc(g.es)}">${spk}<span>${L('Escuchar','Anhören')}</span></button> ${stopBtn()}</p>
 <div class="grid g3">${GREET.map(o=>`<button class="card scn opt ${s.pick?(o.k===g.k?'right':(o.k===s.pick?'wrong':'')):''}" data-a="q1pick" data-k="${o.k}" ${s.pick?'disabled':''} aria-label="${esc(o.es)}">${scene(o.k)}</button>`).join('')}</div>
 ${s.pick?`<p class="fb ${s.pick===g.k?'good':'bad'}">${s.pick===g.k?'¡Muy bien!':L('Casi. Era: '+esc(g.es),'Fast. Richtig war: '+esc(g.es))}</p><p><button class="btn" data-a="q1next">${L('Siguiente','Weiter')}</button></p>`:''}`;
   }
@@ -456,7 +459,7 @@ function r2(){
 ${animCard('nombre',L('Mira y escucha','Schau und hör zu'))}
 <p class="note">${L('Toca una burbuja para oírla.','Tippe auf eine Sprechblase, um sie zu hören.')}</p>
 <div class="dlg">${DLG.map((l,i)=>`<button class="bub ${l[0]} ${s.now===i?'now':''}" data-a="say" data-t="${esc(l[1])}">${esc(l[1])}<span class="g" lang="de">${esc(l[2])}</span></button>`).join('')}</div>
-<p><button class="say big" data-a="dlgplay">${spk}<span>${L('Escuchar todo','Alles anhören')}</span></button></p>
+<p><button class="say big" data-a="dlgplay">${spk}<span>${L('Escuchar todo','Alles anhören')}</span></button> ${stopBtn()}</p>
 <h2>${L('Elige tu nombre secreto','Wähle deinen Geheimnamen')}</h2>
 <p class="note">${L('Es tu nombre de agente. Toca uno para oírlo.','Das ist dein Agentenname. Tippe auf einen, um ihn zu hören.')}</p>
 <div class="grid g9">${NAMES.map(n=>`<button class="card nm ${S.secret===n[0]?'sel':''}" data-a="pickname" data-n="${esc(n[0])}">${esc(n[0])}<span class="rs">${esc(n[1])}</span></button>`).join('')}</div>
@@ -499,7 +502,7 @@ ${animCard('escribir',L('¿Cómo se escribe?','Wie schreibt man das?'))}
     const w=WORDS[s.i];
     h+=`<p class="lead">${L(`Palabra ${s.i+1} de ${WORDS.length}. Escucha las letras y escribe la palabra.`,`Wort ${s.i+1} von ${WORDS.length}. Hör die Buchstaben und schreibe das Wort.`)}</p>
 <p class="note">${L('Escucha las letras y escribe la palabra.','Hör die Buchstaben und schreibe das Wort.')}</p>
-<p><button class="say big" data-a="spellword">${spk}<span>${L('Escuchar las letras','Buchstaben anhören')}</span></button></p>
+<p><button class="say big" data-a="spellword">${spk}<span>${L('Escuchar las letras','Buchstaben anhören')}</span></button> ${stopBtn()}</p>
 <p><input id="w3" class="inp" data-in="1" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="La palabra" ${s.fb?'disabled':''} value="${esc(E.val||'')}"></p>
 ${s.fb?`<p class="fb ${s.fb}">${s.fb==='good'?'¡Muy bien!':L('Casi. Era: '+w,'Fast. Richtig war: '+w)}</p><p class="row"><button class="say" data-a="say" data-t="${w.toLowerCase()}">${spk}<span>${L('Escuchar la palabra','Wort hören')}</span></button><button class="btn" data-a="w3next">${L('Siguiente','Weiter')}</button></p>`:`<p><button class="btn" data-a="w3check">${L('Comprobar','Prüfen')}</button></p>`}`;
   }else{
@@ -510,7 +513,7 @@ ${s.fb?`<p class="fb ${s.fb}">${s.fb==='good'?'¡Muy bien!':L('Casi. Era: '+w,'F
 <p>${L('Tu nombre secreto:','Dein Geheimname:')} <b>${esc(S.secret)}</b></p>
 <div class="chips" id="sn">${[...S.secret.toUpperCase()].map(c=>`<span class="chip2">${esc(c)}</span>`).join('')}</div>
 <p class="note">${L('Escucha las letras y repítelas.','Hör die Buchstaben und sprich sie nach.')}</p>
-<p><button class="say big" data-a="spellname">${spk}<span>${L('Deletrear','Buchstabieren')}</span></button></p>
+<p><button class="say big" data-a="spellname">${spk}<span>${L('Deletrear','Buchstabieren')}</span></button> ${stopBtn()}</p>
 ${D()[3]?`<p><button class="btn" data-a="go" data-n="4">${L('Ir a la estación 4','Weiter zu Station 4')}</button></p>`:''}`;
   return h;
 }
@@ -531,7 +534,7 @@ ${recPanel()}
     return `
 <h1>${L('¿Qué palabra oyes?','Welches Wort hörst du?')}</h1>
 <p class="lead">${L(`Pregunta ${s.i+1} de ${s.seq.length}. Escucha y toca la tarjeta.`,`Frage ${s.i+1} von ${s.seq.length}. Hör zu und tippe auf die Karte.`)}</p>
-<p><button class="say big" data-a="say" data-t="${esc(q.x.w)}">${spk}<span>${L('Escuchar','Anhören')}</span></button></p>
+<p><button class="say big" data-a="say" data-t="${esc(q.x.w)}">${spk}<span>${L('Escuchar','Anhören')}</span></button> ${stopBtn()}</p>
 <div class="grid g3">${q.opts.map((o,i)=>`<button class="card opt snd ${s.pick!==null?(o===q.x?'right':(i===s.pick?'wrong':'')):''}" data-a="q4pick" data-i="${i}" ${s.pick!==null?'disabled':''}><span class="w">${esc(o.w)}</span><span class="rs">${esc(o.rs)}</span></button>`).join('')}</div>
 ${s.pick!==null?`<p class="fb ${q.opts[s.pick]===q.x?'good':'bad'}">${q.opts[s.pick]===q.x?'¡Muy bien!':L('Casi. Era: '+esc(q.x.w),'Fast. Richtig war: '+esc(q.x.w))}</p><p><button class="btn" data-a="q4next">${L('Siguiente','Weiter')}</button></p>`:''}`;
   }
@@ -624,7 +627,7 @@ const TITLES2=[['Del 0 al 5','Von 0 bis 5'],['Del 6 al 10','Von 6 bis 10'],['A c
 const KIDV=[['#F2C9A0','#5B3A29','#C8243B'],['#E0AE86','#18213B','#127C7A'],['#F6D5B8','#B5651D','#6C4DC4']];
 const near=n=>shuffle([n,...shuffle([n-2,n-1,n+1,n+2].filter(x=>x>=0&&x<=10)).slice(0,2)]);
 const numCard=n=>`<button class="card snd ${NUM[n][5]?'sp':''}" data-a="say" data-t="${NUM[n][1]}"><span class="k">${n}</span><span class="w">${NUM[n][1]}</span><span class="rs">${NUM[n][2]}</span><span class="de" lang="de">${esc(NUM[n][3]+(NUM[n][4]?' · '+NUM[n][4]:''))}</span></button>`;
-const speaker=(t,lab)=>`<p><button class="say big" data-a="say" data-t="${esc(t)}">${spk}<span>${lab||L('Escuchar','Anhören')}</span></button></p>`;
+const speaker=(t,lab)=>`<p><button class="say big" data-a="say" data-t="${esc(t)}">${spk}<span>${lab||L('Escuchar','Anhören')}</span></button> ${stopBtn()}</p>`;
 const mkNumSeq=k=>{const all=k===1?[0,1,2,3,4,5]:[0,1,2,3,4,5,6,7,8,9,10];
   const base=k===1?shuffle([...all,...all]).slice(0,6):shuffle([6,7,8,9,10,...shuffle([0,1,2,3,4,5]).slice(0,1)]);
   return base.map(n=>({n,opts:shuffle([n,...shuffle(all.filter(x=>x!==n)).slice(0,2)])}));};
@@ -909,7 +912,7 @@ function sendPanel(){
   return `<div class="card rec" id="sendp"><h3>${L('Enviar a Nata','An Nata senden')}</h3>
 <p>${L('Graba un mensaje y envíaselo. Por ejemplo:','Nimm eine Nachricht auf und schick sie ihr. Zum Beispiel:')} <b>${esc(msgPhrase())}</b></p>
 <div class="row">${rec?`<button class="btn" data-a="msgstop">■ ${L('Parar','Stopp')}</button>`:canRec?`<button class="btn alt" data-a="msgrec" ${MSG.st==='wait'?'disabled':''}>● ${MSG.file?L('Grabar otra vez','Nochmal aufnehmen'):L('Grabar','Aufnehmen')}</button>`:''}
-${MSG.file&&!rec?`<button class="say" data-a="msgplay">${spk}<span>${L('Escuchar','Anhören')}</span></button>`:''}
+${MSG.file&&!rec?`<button class="say" data-a="msgplay">${spk}<span>${L('Escuchar','Anhören')}</span></button>${stopBtn()}`:''}
 ${!rec&&(MSG.file||!canRec||MSG.st==='err')?`<button class="btn" data-a="msgsend">✉️ ${L('Enviar a Nata','An Nata senden')}</button>`:''}</div>
 ${rec?`<p class="recing"><i></i>${L('Grabando…','Aufnahme läuft …')}</p>`:''}
 ${MSG.st==='err'?`<p class="fb bad">${L('No puedo usar el micrófono aquí.','Das Mikrofon geht hier leider nicht.')}</p>`:''}
