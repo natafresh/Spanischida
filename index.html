@@ -34,7 +34,7 @@ body{margin:0;background:var(--paper);color:var(--ink);font:400 18px/1.45 var(--
 @media (max-width:560px){.st span{display:none}.st{padding:3px}}
 </style>
 <header class="top">
-<div class="wrap bar"><button class="file" id="brand" data-a="home">MI ESPAÑOL A1</button><span class="hdr"><button class="dbtn" id="spbtn" data-a="speed" aria-pressed="false">Despacio</button><button class="dbtn" id="debtn" data-a="de" aria-pressed="false">Deutsch</button></span></div>
+<div class="wrap bar"><button class="file" id="brand" data-a="home">MI ESPAÑOL A1</button><span class="hdr"><button class="dbtn" id="spbtn" data-a="speed" aria-pressed="false">Despacio</button><button class="dbtn" id="debtn" data-a="de" aria-pressed="false">Deutsch</button><button class="dbtn" id="stopbtn" data-a="stopaudio" aria-label="Parar el audio" title="Parar / Stopp">■ Parar</button></span></div>
 <div class="wrap"><nav id="nav" aria-label="Estaciones"></nav></div>
 </header>
 <style>
@@ -133,7 +133,7 @@ h1 .g,h2 .g{font-size:.5em;font-weight:600}
 .recing{display:flex;align-items:center;gap:10px;font:700 20px var(--display);color:var(--bad);margin:8px 0}
 .recing i{width:16px;height:16px;border-radius:50%;background:var(--bad);animation:bl 1s infinite}
 @keyframes bl{50%{opacity:.25}}
-.hdr{display:flex;gap:8px}
+.hdr{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.hdr .dbtn{padding-inline:10px}
 .stars{display:inline-flex;gap:2px}.stars i{font-style:normal;font-size:22px;line-height:1;color:var(--line);-webkit-text-stroke:1px var(--muted)}.stars i.on{color:var(--sun);-webkit-text-stroke:1px #B7791F}
 .items{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:320px}
 .items span{font-size:34px;line-height:1;animation:pop2 .4s both}
@@ -288,7 +288,7 @@ function save(){try{localStorage.setItem('agente1',JSON.stringify(S));}catch(e){
 let tts=null;
 const synth='speechSynthesis' in window;
 if(window.claude&&window.claude.use){window.claude.use('tts').then(t=>{tts=t;try{if(t&&t.onLine)t.onLine(ev=>{if(LINECB)LINECB(ev);});}catch(e){}note();}).catch(()=>{});}
-const RATE=()=>S.fast?1:.82;
+const RATE=()=>S.fast?1:.92;
 let LINECB=null;
 let ttsBad=false;
 /* device voices: skip Apple's robotic/novelty ones, prefer the natural es-ES voices */
@@ -304,13 +304,23 @@ async function sayP(text,rate){
   if(tts&&!ttsBad){
     for(let k=0;k<4;k++){
       try{await tts.speak(text,{language:'es-ES',rate:r});return;}
-      catch(e){const c=e&&e.code;if(c==='busy'||c==='rate_limited'){await new Promise(z=>setTimeout(z,500));continue;}ttsBad=true;break;}
+      catch(e){const c=e&&e.code;if(c==='stopped'||c==='no_gesture')return;if(c==='busy'||c==='rate_limited'){await new Promise(z=>setTimeout(z,500));continue;}ttsBad=true;break;}
     }
     if(!ttsBad)return;
   }
   if(synth){await new Promise(res=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='es-ES';u.rate=r;const v=bestVoice(speechSynthesis.getVoices());if(v)u.voice=v;u.rate=S.fast?1:.92;u.onend=res;u.onerror=res;speechSynthesis.speak(u);setTimeout(res,12000);}catch(e){res();}});}
 }
 const say=(t,r)=>{sayP(t,r);};
+let PLAYER=null;
+function playUrl(u){if(PLAYER)PLAYER.pause();PLAYER=new Audio(u);PLAYER.play().catch(()=>{});}
+/* stop everything that is sounding: voice, animations, dialogue, recordings */
+function stopAudio(){
+  E.tok++;if(E.s2)E.s2.now=-1;
+  if(PLAYER)PLAYER.pause();
+  render();
+  if(tts&&tts.stop)tts.stop().catch(()=>{});
+  if(synth)speechSynthesis.cancel();
+}
 function note(){const n=$('#aud');if(n)n.hidden=!!(tts||synth);}
 
 /* ---------- audio in (own voice, kept only in memory) ---------- */
@@ -346,7 +356,7 @@ function recStop(){
   if(mr&&mr.state==='recording'){try{mr.requestData();}catch(e){}try{mr.stop();}catch(e){}setTimeout(()=>{if(REC.fin)REC.fin();},900);}
   else if(E.rec==='rec'||E.rec==='wait'){E.rec='idle';recRefresh();}
 }
-function recPlay(){const u=REC.urls[E.last];if(u){try{const a=new Audio(u);a.play().catch(()=>{});}catch(e){}}}
+function recPlay(){const u=REC.urls[E.last];if(u){try{playUrl(u);}catch(e){}}}
 function recPanel(){
   if(!canRec)return '';
   const ph=E.last;
@@ -463,7 +473,7 @@ ${s.fin?`<p class="fb good">¡Muy bien!</p>${last?stampCard(2):''}<p class="row"
 async function speakSeq(names,mark,alive){
   if(tts&&!ttsBad&&tts.onLine){
     let k=0;LINECB=()=>{if(alive())mark(k++);};
-    try{await tts.speak(names.map(n=>({text:n,language:'es-ES',rate:RATE()})));LINECB=null;mark(-1);return;}catch(e){LINECB=null;}
+    try{await tts.speak(names.map(n=>({text:n,language:'es-ES',rate:RATE()})));LINECB=null;mark(-1);return;}catch(e){LINECB=null;if(e&&e.code==='stopped'){mark(-1);return;}}
   }
   const r=RATE();const sp=sayP(names.join(', '));
   for(let i=0;i<names.length;i++){if(!alive())return;mark(i);await wait((420+130*names[i].length)/r*.75);}
@@ -992,7 +1002,8 @@ async function act(a,d){
     case 'gnext':{const k=G.key,s=E[k];s.i++;s.pick=null;if(s.i>=s.qs.length){s.ph='end';if(k!=='rp'&&k!=='m5'&&s.ok>=4)finishStamp(+k.slice(1));render(true);}else{render(true);if(s.qs[s.i].say)say(s.qs[s.i].say);}break;}
     case 'msgrec':msgRec();break;
     case 'msgstop':msgStop();break;
-    case 'msgplay':if(MSG.url)new Audio(MSG.url).play().catch(()=>{});break;
+    case 'msgplay':if(MSG.url)playUrl(MSG.url);break;
+    case 'stopaudio':stopAudio();break;
     case 'msgsend':msgSend();break;
     /* station 1 */
     case 'q1start':case 'q1again':{const seq=shuffle([...GREET,...GREET]);E.s1={ph:'quiz',seq,i:0,ok:0,pick:null};render(true);say(seq[0].es);break;}
