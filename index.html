@@ -291,6 +291,14 @@ if(window.claude&&window.claude.use){window.claude.use('tts').then(t=>{tts=t;try
 const RATE=()=>S.fast?1:.82;
 let LINECB=null;
 let ttsBad=false;
+/* device voices: skip Apple's robotic/novelty ones, prefer the natural es-ES voices */
+const ROBOT=/\b(eddy|flo|grandma|grandpa|abuela|abuelo|reed|rocko|sandy|shelley)\b/i;
+function bestVoice(all){
+  const es=all.filter(v=>/^es/i.test(v.lang)),spain=es.filter(v=>/es[-_]ES/i.test(v.lang));
+  const score=v=>(ROBOT.test(v.name)?-100:0)+(/premium|enhanced|mejorada|natural/i.test(v.name+v.voiceURI)?20:0)+(/m[oó]nica|marisol|jorge|elvira|[aá]lvaro|google/i.test(v.name)?10:0);
+  return (spain.length?spain:es).slice().sort((a,b)=>score(b)-score(a))[0];
+}
+if(synth){try{speechSynthesis.getVoices();}catch(e){}}
 async function sayP(text,rate){
   const r=RATE();
   if(tts&&!ttsBad){
@@ -300,7 +308,7 @@ async function sayP(text,rate){
     }
     if(!ttsBad)return;
   }
-  if(synth){await new Promise(res=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='es-ES';u.rate=r;const vs=speechSynthesis.getVoices().filter(v=>/^es/i.test(v.lang));if(vs.length)u.voice=vs.find(v=>/es-ES/i.test(v.lang))||vs[0];u.onend=res;u.onerror=res;speechSynthesis.speak(u);setTimeout(res,12000);}catch(e){res();}});}
+  if(synth){await new Promise(res=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='es-ES';u.rate=r;const v=bestVoice(speechSynthesis.getVoices());if(v)u.voice=v;u.rate=S.fast?1:.92;u.onend=res;u.onerror=res;speechSynthesis.speak(u);setTimeout(res,12000);}catch(e){res();}});}
 }
 const say=(t,r)=>{sayP(t,r);};
 function note(){const n=$('#aud');if(n)n.hidden=!!(tts||synth);}
