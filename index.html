@@ -938,7 +938,7 @@ function nav(){
   const el=$('#nav');
   if(S.step==='home'){el.innerHTML='';el.hidden=true;return;}
   el.hidden=false;
-  el.innerHTML=[TITLES,TITLES2,TITLES3][S.les-1].map((t,i)=>{const n=i+1;return `<button class="st ${S.step===n?'on':''} ${D()[n]?'ok':''}" data-a="go" data-n="${n}" aria-label="${t[0]}${D()[n]?' ✓':''}"><i>${n}</i><span>${t[0]}</span></button>`;}).join('');
+  el.innerHTML=(S.les>1?`<button class="st ${S.step==='rep'?'on':''}" data-a="go" data-n="rep" aria-label="Repaso"><i>↺</i><span>Repaso</span></button>`:'')+[TITLES,TITLES2,TITLES3][S.les-1].map((t,i)=>{const n=i+1;return `<button class="st ${S.step===n?'on':''} ${D()[n]?'ok':''}" data-a="go" data-n="${n}" aria-label="${t[0]}${D()[n]?' ✓':''}"><i>${n}</i><span>${t[0]}</span></button>`;}).join('');
 }
 function chrome(){
   document.body.classList.toggle('de',!!S.de);
