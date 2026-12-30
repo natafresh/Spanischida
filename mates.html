@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Die Sternenwald-Schule · Mathe</title>
+<style>
+:root{--bg:#10233f;--card:#fffaf0;--ink:#23324d;--mut:#6b7690;--acc:#7a4fd0;--ok:#2f9e62;--no:#d9822b;--gold:#f2b731}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Avenir Next","Trebuchet MS",system-ui,sans-serif;background:linear-gradient(#10233f,#2b4a6f 60%,#2f6b55) fixed;color:var(--ink);min-height:100vh;font-size:18px}
+#app{max-width:860px;margin:0 auto;padding:16px}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;padding:12px 18px;background:#fff;color:var(--ink);box-shadow:0 3px 0 #0003}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #0003}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold)}
+button.main{background:var(--acc);color:#fff;font-weight:700}
+.card{background:var(--card);border-radius:22px;padding:20px;margin:12px 0;box-shadow:0 8px 24px #0004}
+header{display:flex;gap:8px;justify-content:space-between;align-items:center;color:#fff;flex-wrap:wrap}
+h1,h2,h3{margin:.2em 0}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.zone{text-align:left;background:var(--card);padding:16px;min-height:130px}
+.zone .ic{font-size:44px}
+.zone small{display:block;color:var(--mut)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:center}
+.bubble{display:flex;gap:12px;align-items:center}
+.bubble .pet{line-height:0}
+.bubble p{background:#eee6ff;border-radius:16px;padding:10px 14px;margin:0;flex:1}
+.q{font-size:28px;font-weight:700;text-align:center;margin:14px 0}
+.big{font-size:26px;font-weight:700;text-align:center}
+input[type=text]{font:inherit;font-size:28px;width:220px;text-align:center;border:3px solid var(--acc);border-radius:14px;padding:8px}
+input[type=range]{width:min(320px,80%);accent-color:var(--acc)}
+.fb{text-align:center;min-height:1.6em;font-weight:700;margin:10px 0}
+.ok{color:var(--ok)}.no{color:var(--no)}
+svg{display:block;margin:0 auto;max-width:100%}
+.sky{position:relative;height:360px;overflow:hidden;border-radius:18px;background:linear-gradient(#bfe4ff,#eaf7ff)}
+.balloon{position:absolute;width:110px;height:125px;border-radius:50% 50% 48% 48%;color:#fff;font-weight:700;font-size:24px;animation:float 3s ease-in-out infinite alternate}
+@keyframes float{from{transform:translateY(-14px)}to{transform:translateY(14px)}}
+@media (prefers-reduced-motion:reduce){.balloon{animation:none}}
+.mem{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.mem button{height:92px;font-size:20px;background:var(--acc);color:#fff}
+.mem button.up{background:#fff;color:var(--ink);border:2px solid var(--acc)}
+.mem button.done{background:#d8f3e3;color:var(--ok)}
+.col{font:700 34px ui-monospace,Menlo,monospace;text-align:right;width:max-content;margin:0 auto;letter-spacing:8px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left;vertical-align:top}
+.sticker{font-size:40px;width:64px;height:64px;display:grid;place-items:center;border-radius:16px;background:#ffffffaa}
+.bar{height:10px;background:#e4ddf5;border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}
+.garden{display:block;width:100%;height:auto;border-radius:24px;margin:12px 0;box-shadow:0 10px 30px #0006;border:3px solid #ffffff55}
+.neu{animation:pop 1.4s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+.mascot{cursor:pointer}
+.hop{animation:hop 3s ease-in-out infinite}
+@keyframes hop{0%,72%,100%{transform:translateY(0)}82%{transform:translateY(-16px)}92%{transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){.neu,.hop{animation:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+/* ---------- Hilfen ---------- */
+const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[R(0,a.length-1)];
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=R(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
+const fmt=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,".");
+const eur=c=>(c/100).toFixed(2).replace(".",",")+" €";
+const hm=m=>{m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")+" Uhr"};
+const opts=(right,wrongs)=>{const s=new Set([right]);for(const w of shuffle(wrongs)){if(s.size<4)s.add(w)}return shuffle([...s])};
+/* Aufgabe: q=Frage, a=Lösung, c=Auswahl (optional), h=Tipp, x=Erklärung, v=Bild */
+const num=(q,a,h,x,v)=>({q,a,h,x,v});
+const mc=(q,a,wrongs,h,x,v)=>({q,a,c:opts(a,wrongs),h,x,v});
+
+/* ---------- Bilder ---------- */
+function clockSvg(min){
+  const h=(min/60%12)*30, m=(min%60)*6;
+  let t="";for(let i=1;i<=12;i++){const w=i*30*Math.PI/180;t+=`<text x="${100+74*Math.sin(w)}" y="${106-74*Math.cos(w)}" text-anchor="middle" font-size="17">${i}</text>`}
+  const hand=(deg,len,w,col)=>`<line x1="100" y1="100" x2="${100+len*Math.sin(deg*Math.PI/180)}" y2="${100-len*Math.cos(deg*Math.PI/180)}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`;
+  return `<svg width="220" viewBox="0 0 200 200" role="img" aria-label="Uhr"><circle cx="100" cy="100" r="94" fill="#fff" stroke="#7a4fd0" stroke-width="6"/>${t}${hand(h,45,8,"#23324d")}${hand(m,66,5,"#d9822b")}<circle cx="100" cy="100" r="6"/></svg>`;
+}
+function rectSvg(w,h){
+  const s=Math.min(30,300/Math.max(w,h));let r="";
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)r+=`<rect x="${x*s+1}" y="${y*s+1}" width="${s}" height="${s}" fill="#cdeccf" stroke="#2f9e62"/>`;
+  return `<svg width="${w*s+2}" height="${h*s+2}" role="img" aria-label="Rechteck ${w} mal ${h} Kästchen">${r}</svg>`;
+}
+const dots=(rows,cols)=>`<div style="text-align:center;line-height:1.25;font-size:${cols>8?20:26}px">${Array(rows).fill("🌸".repeat(cols)).join("<br>")}</div>`;
+
+/* ---------- Die neun Orte ---------- */
+const Z=[
+{id:"zahlen",ic:"🌲",name:"Zahlenwald",sub:"Zahlen bis 1.000.000",
+ say:"Jede Ziffer hat ihren Platz! Tippe auf + und − und schau, wie sich die Zahl verändert.",
+ gen(l){
+  const max=[1000,10000,1000000][l-1], n=R(max/10,max-1), t=pick(["stelle","vergleich","nachbar","runden","bauen"]);
+  if(t==="stelle"){const s=String(n),i=R(0,s.length-1),names=["Einer","Zehner","Hunderter","Tausender","Zehntausender","Hunderttausender"];
+   return num(`Welche Ziffer steht in ${fmt(n)} an der Stelle: ${names[i]}?`,+s[s.length-1-i],"Zähle die Stellen von rechts: Einer, Zehner, Hunderter …",`Von rechts gezählt ist es die ${i+1}. Ziffer.`)}
+  if(t==="vergleich"){const m=Math.random()<.15?n:n+pick([-1,1])*pick([1,10,100]);
+   return mc(`Welches Zeichen passt?<br>${fmt(n)} ☐ ${fmt(m)}`,n<m?"<":n>m?">":"=",["<",">","="],"Vergleiche Stelle für Stelle, von links.","Die offene Seite zeigt zur größeren Zahl.")}
+  if(t==="nachbar"){const d=pick([1,-1]);return num(`Welche Zahl kommt direkt ${d>0?"nach":"vor"} ${fmt(n)}?`,n+d,d>0?"Eins mehr.":"Eins weniger.",`${fmt(n)} ${d>0?"+":"−"} 1`)}
+  if(t==="runden"){const p=pick([10,100,1000].filter(p=>p<max)),name={10:"Zehner",100:"Hunderter",1000:"Tausender"}[p];
+   return num(`Runde ${fmt(n)} auf ${name}.`,Math.round(n/p)*p,"Schau auf die Ziffer rechts daneben: 0–4 abrunden, 5–9 aufrunden.",`${fmt(n)} ≈ ${fmt(Math.round(n/p)*p)}`)}
+  const T=R(1,l===3?99:9),H=R(0,9),E=R(0,9),v=T*(l===3?1000:100)+H*10+E;
+  return num(`Welche Zahl ist das?<br>${T} ${l===3?"Tausender":"Hunderter"} + ${H} Zehner + ${E} Einer`,v,"Fehlende Stellen bekommen eine 0.",`Die Zahl ist ${fmt(v)}.`)
+ },
+ explore(el){
+  const d=[0,0,0,3,4,2],n=["HT","ZT","T","H","Z","E"];
+  const draw=()=>{el.innerHTML=`<div class="row">${d.map((v,i)=>`<div style="text-align:center"><b>${n[i]}</b><br><button data-i="${i}" data-d="1">+</button><div class="q">${v}</div><button data-i="${i}" data-d="-1">−</button></div>`).join("")}</div><p class="q">${fmt(+d.join(""))}</p><p style="text-align:center">E = Einer, Z = Zehner, H = Hunderter, T = Tausender, ZT = Zehntausender, HT = Hunderttausender</p>`;
+   el.querySelectorAll("button").forEach(b=>b.onclick=()=>{const i=+b.dataset.i;d[i]=(d[i]+ +b.dataset.d+10)%10;draw()})};draw();
+ }},
+{id:"plusminus",ic:"🌉",name:"Plus-Minus-Brücke",sub:"Addieren und Subtrahieren",
+ say:"Schriftlich rechnen wir Spalte für Spalte, immer von rechts nach links. Drücke auf „Nächster Schritt“.",
+ gen(l){
+  const max=[100,1000,100000][l-1],plus=Math.random()<.5;let a=R(max/10,max-1),b=R(max/10,max-1);
+  if(Math.random()<.2){const s=a+b;return num(`${fmt(a)} + ☐ = ${fmt(s)}`,b,"Rechne rückwärts mit Minus.",`${fmt(s)} − ${fmt(a)} = ${fmt(b)}`)}
+  if(!plus&&b>a)[a,b]=[b,a];const r=plus?a+b:a-b;
+  return num(`${fmt(a)} ${plus?"+":"−"} ${fmt(b)} = ?`,r,l===1?"Rechne zuerst die Zehner, dann die Einer.":"Schreibe die Zahlen untereinander: Einer unter Einer.",`${fmt(a)} ${plus?"+":"−"} ${fmt(b)} = ${fmt(r)}`)
+ },
+ explore(el){
+  let a,b,s;const neu=()=>{a=R(1000,4999);b=R(1000,4999);s=0;draw()};
+  const draw=()=>{const sum=a+b,done=String(sum).slice(-s||4).padStart(4," ");const shown=s?String(sum).slice(-s):"";
+   let c=0,msg="Wir starten bei den Einern (ganz rechts).";
+   for(let i=0;i<s;i++){const x=Math.floor(a/10**i)%10,y=Math.floor(b/10**i)%10,t=x+y+c;msg=`${["Einer","Zehner","Hunderter","Tausender"][i]}: ${x} + ${y}${c?" + 1 (Übertrag)":""} = ${t}. Schreibe ${t%10}${t>9?", merke 1":""}.`;c=t>9?1:0}
+   el.innerHTML=`<div class="col">${a}<br>+ ${b}<hr>${shown||"&nbsp;"}</div><p class="big">${msg}</p><div class="row"><button class="main" id="s">${s<4?"Nächster Schritt":"Neue Aufgabe"}</button></div>`;
+   el.querySelector("#s").onclick=()=>{if(s<4){s++;draw()}else neu()}};neu();
+ }},
+{id:"mal",ic:"🌻",name:"Einmaleins-Garten",sub:"Malnehmen",
+ say:"Mal bedeutet: gleich große Reihen. Schiebe die Regler und zähle die Blumen!",
+ gen(l){
+  let a=R(2,10),b=R(2,10);
+  if(l===2){if(Math.random()<.5)a*=10;else a=R(11,25),b=R(2,9)}
+  if(l===3){a=R(102,999);b=R(3,9);if(Math.random()<.3){a=R(12,49);b=R(11,30)}}
+  if(l===1&&Math.random()<.25)return num(`☐ · ${b} = ${a*b}`,a,`Welche Zahl aus der ${b}er-Reihe ist es?`,`${a} · ${b} = ${a*b}`);
+  return num(`${a} · ${b} = ?`,a*b,l===1?`Denk an die Nachbaraufgabe: ${a-1} · ${b} = ${(a-1)*b}, dann noch ${b} dazu.`:`Zerlege: ${a-a%10} · ${b} und ${a%10} · ${b}.`,`${a-a%10} · ${b} + ${a%10} · ${b} = ${fmt(a*b)}`)
+ },
+ explore(el){
+  el.innerHTML=`<div class="row">Reihen <input type="range" id="a" min="1" max="10" value="3"></div><div class="row">pro Reihe <input type="range" id="b" min="1" max="10" value="4"></div><p class="q" id="t"></p><div id="d"></div>`;
+  const a=el.querySelector("#a"),b=el.querySelector("#b"),draw=()=>{el.querySelector("#t").textContent=`${a.value} · ${b.value} = ${a.value*b.value}`;el.querySelector("#d").innerHTML=dots(+a.value,+b.value)};a.oninput=b.oninput=draw;draw();
+ }},
+{id:"geteilt",ic:"🕳️",name:"Teil-Höhle",sub:"Teilen mit und ohne Rest",
+ say:"Teilen heißt gerecht verteilen. Wie viele Beeren bekommt jedes Tier? Bleibt etwas übrig?",
+ gen(l){
+  if(l===1){const b=R(2,10),q=R(1,10);return num(`${b*q} : ${b} = ?`,q,`Frage dich: ${b} mal wie viel ist ${b*q}?`,`${q} · ${b} = ${b*q}`)}
+  if(l===2){const b=R(3,9),q=R(2,9),r=R(1,b-1),n=b*q+r,t=`${q} R ${r}`;
+   return mc(`${n} : ${b} = ?`,t,[`${q} R ${(r+1)%b}`,`${q+1} R ${r}`,`${q-1} R ${r}`,`${r} R ${q}`,`${q+1} R 0`],`Suche die größte Zahl der ${b}er-Reihe, die in ${n} passt.`,`${q} · ${b} = ${b*q}, und ${n} − ${b*q} = ${r}`)}
+  const b=R(3,9),q=R(24,320);return num(`${fmt(b*q)} : ${b} = ?`,q,`Zerlege ${fmt(b*q)} in Teile, die du leicht durch ${b} teilen kannst.`,`Probe: ${q} · ${b} = ${fmt(b*q)}`)
+ },
+ explore(el){
+  el.innerHTML=`<div class="row">Beeren <input type="range" id="a" min="1" max="30" value="14"></div><div class="row">Tiere <input type="range" id="b" min="1" max="6" value="4"></div><p class="q" id="t"></p><div id="d" class="row"></div>`;
+  const a=el.querySelector("#a"),b=el.querySelector("#b"),draw=()=>{const n=+a.value,k=+b.value,q=Math.floor(n/k),r=n%k;el.querySelector("#t").textContent=`${n} : ${k} = ${q}${r?" R "+r:""}`;
+   el.querySelector("#d").innerHTML=["🐿️","🐸","🦉","🐢","🐞","🐰"].slice(0,k).map(t=>`<div class="card" style="text-align:center;max-width:170px"><div style="font-size:40px">${t}</div>${"🫐".repeat(q)}</div>`).join("")+(r?`<p style="width:100%;text-align:center">Rest: ${"🫐".repeat(r)}</p>`:"")};a.oninput=b.oninput=draw;draw();
+ }},
+{id:"groessen",ic:"🧺",name:"Zaubermarkt",sub:"Geld, Längen, Gewichte, Liter",
+ say:"Auf dem Markt misst und bezahlt man. Merke dir: 1 m = 100 cm, 1 km = 1.000 m, 1 kg = 1.000 g, 1 l = 1.000 ml, 1 t = 1.000 kg.",
+ gen(l){
+  if(Math.random()<.45){const p=l===1?R(1,9)*100:l===2?R(11,95)*10:R(105,1895),g=l===1?1000:Math.ceil((p+1)/500)*500;
+   return mc(`Du bezahlst ${eur(p)} mit ${eur(g)}. Wie viel bekommst du zurück?`,eur(g-p),[eur(g-p+100),eur(g-p+10),eur(Math.abs(g-p-100)),eur(g-p+50)],"Ergänze vom Preis bis zum Geldschein.",`${eur(g)} − ${eur(p)} = ${eur(g-p)}`)}
+  const u=pick([["m","cm",100],["km","m",1000],["kg","g",1000],["l","ml",1000],["cm","mm",10],["t","kg",1000]]),[G,K,f]=u,x=R(2,l===1?9:20);
+  if(l===1)return num(`${x} ${G} = ☐ ${K}`,x*f,`1 ${G} = ${fmt(f)} ${K}`,`${x} · ${fmt(f)} = ${fmt(x*f)}`);
+  if(l===2)return num(`${fmt(x*f)} ${K} = ☐ ${G}`,x,`${fmt(f)} ${K} = 1 ${G}`,`${fmt(x*f)} : ${fmt(f)} = ${x}`);
+  const y=R(1,f-1);return num(`${x} ${G} ${y} ${K} = ☐ ${K}`,x*f+y,`Verwandle zuerst ${x} ${G} in ${K}.`,`${fmt(x*f)} ${K} + ${y} ${K} = ${fmt(x*f+y)} ${K}`)
+ },
+ explore(el){
+  let sum=0,ziel=R(3,40)*10+R(0,1)*5;
+  const draw=()=>{el.innerHTML=`<p class="big">Lege genau ${eur(ziel)} in den Korb! 🧺</p><p class="q">${eur(sum)}</p><div class="row">${[200,100,50,20,10,5].map(c=>`<button data-c="${c}">🪙 ${c>=100?c/100+" €":c+" ct"}</button>`).join("")}</div><p class="fb ${sum===ziel?"ok":"no"}">${sum===ziel?"Genau richtig! 🎉":sum>ziel?"Zu viel! Leere den Korb.":""}</p><div class="row"><button id="l">Korb leeren</button><button id="n" class="main">Neuer Preis</button></div>`;
+   el.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{sum+=+b.dataset.c;draw()});el.querySelector("#l").onclick=()=>{sum=0;draw()};el.querySelector("#n").onclick=()=>{sum=0;ziel=R(3,80)*5;draw()}};draw();
+ }},
+{id:"uhr",ic:"🕰️",name:"Uhrenturm",sub:"Uhrzeit und Zeitspannen",
+ say:"Der kurze Zeiger zeigt die Stunden, der lange die Minuten. Schiebe den Regler und beobachte beide!",
+ gen(l){
+  const step=l===1?15:l===2?5:1,s=R(0,(720/step)-1)*step+720,t=l===1?"lesen":pick(["lesen","dauer","einheit"]);
+  if(t==="lesen")return mc("Es ist Nachmittag oder Abend. Wie spät ist es?",hm(s),[hm(s+60),hm(s-60),hm(s+step),hm(s+30),hm(s-720)],"Kurzer Zeiger = Stunde, langer Zeiger = Minuten. Nachmittags zählst du 12 dazu.",`Es ist ${hm(s)}.`,clockSvg(s));
+  if(t==="dauer"){const d=l===2?R(2,18)*5:R(35,190);return num(`Der Film beginnt um ${hm(s)} und endet um ${hm(s+d)}. Wie viele Minuten dauert er?`,d,"Rechne zuerst bis zur nächsten vollen Stunde.",`Er dauert ${d} Minuten.`)}
+  const x=R(2,6),u=pick([["Stunden","Minuten",60],["Minuten","Sekunden",60],["Tage","Stunden",24],["Wochen","Tage",7]]);
+  return num(`${x} ${u[0]} = ☐ ${u[1]}`,x*u[2],`Eine Einheit hat ${u[2]} ${u[1]}.`,`${x} · ${u[2]} = ${x*u[2]}`)
+ },
+ explore(el){
+  el.innerHTML=`<div id="c"></div><p class="q" id="t"></p><div class="row"><input type="range" id="r" min="0" max="1435" step="5" value="855" aria-label="Uhrzeit"></div>`;
+  const r=el.querySelector("#r"),draw=()=>{el.querySelector("#c").innerHTML=clockSvg(+r.value);el.querySelector("#t").textContent=hm(+r.value)};r.oninput=draw;draw();
+ }},
+{id:"geo",ic:"🏰",name:"Formenschloss",sub:"Formen, Umfang und Fläche",
+ say:"Der Umfang ist der Weg außen herum. Die Fläche ist alles innen drin: Zähle die Kästchen!",
+ gen(l){
+  const t=pick(l===1?["form","flaeche"]:["form","flaeche","umfang","umfang"]);
+  if(t==="form"){const f=pick([["ein Dreieck",3],["ein Quadrat",4],["ein Rechteck",4],["ein Fünfeck",5],["ein Sechseck",6]]),k=pick([["ein Würfel",6,8,12],["ein Quader",6,8,12]]);
+   if(l<3)return num(`Wie viele Ecken hat ${f[0]}?`,f[1],"Stell dir die Form vor und zähle.",`Es sind ${f[1]} Ecken.`);
+   const i=R(1,3),w=["","Flächen","Ecken","Kanten"][i];return num(`Wie viele ${w} hat ${k[0]}?`,k[i],"Denk an einen Spielwürfel oder eine Schachtel.",`Es sind ${k[i]} ${w}.`)}
+  const w=R(2,l===3?25:9),h=R(2,l===3?15:6);
+  if(t==="flaeche")return num("Wie viele Kästchen ist das Rechteck groß?"+(l===3?`<br><small>${w} Kästchen breit, ${h} hoch</small>`:""),w*h,"Reihen mal Kästchen pro Reihe.",`${w} · ${h} = ${w*h}`,rectSvg(w,h));
+  return num(`Ein Rechteck ist ${w} cm lang und ${h} cm breit. Wie groß ist der Umfang (in cm)?`,2*(w+h),"Gehe einmal außen herum: Jede Seite gibt es zweimal.",`${w} + ${h} + ${w} + ${h} = ${2*(w+h)}`,rectSvg(w,h))
+ },
+ explore(el){
+  el.innerHTML=`<div class="row">Breite <input type="range" id="a" min="1" max="10" value="6"></div><div class="row">Höhe <input type="range" id="b" min="1" max="8" value="3"></div><div id="d"></div><p class="big" id="t"></p>`;
+  const a=el.querySelector("#a"),b=el.querySelector("#b"),draw=()=>{const w=+a.value,h=+b.value;el.querySelector("#d").innerHTML=rectSvg(w,h);el.querySelector("#t").innerHTML=`Fläche: ${w} · ${h} = ${w*h} Kästchen<br>Umfang: ${w} + ${h} + ${w} + ${h} = ${2*(w+h)} Kästchenlängen`};a.oninput=b.oninput=draw;draw();
+ }},
+{id:"sach",ic:"📚",name:"Rätselbibliothek",sub:"Sachaufgaben",
+ say:"Ein Rätsel knackst du in vier Schritten: 1. Lesen. 2. Was ist gesucht? 3. Rechnen. 4. Antwort prüfen.",
+ gen(l){
+  const who=pick(["Die Otterdame Pippa","Der Igel Stups","Das Eichhörnchen Nuri","Lehrerin Frau Sommerlicht"]),b=R(3,9),c=R(4,12),d=R(2,9);
+  const L=[
+   ()=>{const n=R(20,60),m=R(5,19);return num(`${who} hat ${n} Nüsse und verschenkt ${m}. Wie viele Nüsse bleiben?`,n-m,"Verschenken: Es wird weniger.",`${n} − ${m} = ${n-m}`)},
+   ()=>num(`${who} pflanzt ${b} Reihen mit je ${c} Blumen. Wie viele Blumen sind es?`,b*c,"Gleich große Reihen: Mal rechnen.",`${b} · ${c} = ${b*c}`),
+   ()=>num(`${who} verteilt ${b*d} Kekse gerecht auf ${b} Körbe. Wie viele Kekse liegen in jedem Korb?`,d,"Gerecht verteilen: Geteilt rechnen.",`${b*d} : ${b} = ${d}`)];
+  const M=[
+   ()=>num(`${who} kauft ${b} Hefte für je ${d} € und zahlt mit 100 €. Wie viel Euro gibt es zurück?`,100-b*d,"Rechne zuerst, was alle Hefte kosten.",`${b} · ${d} = ${b*d}, dann 100 − ${b*d} = ${100-b*d}`),
+   ()=>{const p=c*b+R(1,b-1);return num(`${p} Waldkinder fahren zum See. In ein Boot passen ${b}. Wie viele Boote braucht man?`,c+1,"Auch die übrigen Kinder brauchen ein Boot!",`${p} : ${b} = ${c} R ${p-b*c}, also ${c+1} Boote`)}];
+  const S=[
+   ()=>{const n=R(120,480),k=R(3,8),m=R(100,900);return num(`Die Waldschule bestellt ${k} Kisten mit je ${n} Stiften. ${m>n*k?100:m} Stifte werden sofort verteilt. Wie viele sind noch da?`,n*k-(m>n*k?100:m),"Zwei Schritte: erst alle Stifte, dann abziehen.",`${k} · ${n} = ${n*k}, dann minus ${m>n*k?100:m}`)},
+   ()=>{const a=R(3,9)*4;return num(`${who} liest jeden Tag ${a} Seiten. Das Buch hat ${a*b+d} Seiten. Wie viele Seiten fehlen nach ${b} Tagen noch?`,d,"Wie viele Seiten sind nach den Tagen schon gelesen?",`${a} · ${b} = ${a*b}, dann ${a*b+d} − ${a*b} = ${d}`)}];
+  return pick([L,M,S][l-1])()
+ },
+ explore(el){
+  const s=[["📖 Die Aufgabe","Nuri sammelt jeden Tag 6 Eicheln. Nach 5 Tagen isst Nuri 8 davon. Wie viele sind noch übrig?"],["❓ Was ist gesucht?","Die Eicheln, die am Ende übrig sind."],["✏️ Rechnen","Erst sammeln: 5 · 6 = 30. Dann essen: 30 − 8 = 22."],["✅ Antworten","Nuri hat noch 22 Eicheln. Kann das sein? Ja, weniger als 30!"]];let i=0;
+  const draw=()=>{el.innerHTML=s.slice(0,i+1).map(x=>`<p><b>${x[0]}</b><br>${x[1]}</p>`).join("")+`<div class="row"><button class="main">${i<3?"Weiter":"Nochmal"}</button></div>`;el.querySelector("button").onclick=()=>{i=(i+1)%4;draw()}};draw();
+ }},
+{id:"zufall",ic:"🎪",name:"Zufallszirkus",sub:"Wahrscheinlichkeit und Daten",
+ say:"Sicher, möglich oder unmöglich? Ziehe Kugeln aus dem Sack und sammle Daten!",
+ gen(l){
+  if(Math.random()<.55){const r=R(0,6),b=r===0?R(2,6):R(0,6),bag="🔴".repeat(r)+"🔵".repeat(b)||"🔵";
+   if(l===1||!r||!b){const col=pick(["rot","blau"]),k=col==="rot"?r:b||(r?0:1),tot=r+b||1,a=k===0?"unmöglich":k===tot?"sicher":"möglich";return mc(`Im Sack: ${bag}<br>Du ziehst blind eine Kugel. Dass sie ${col} ist, ist …`,a,["sicher","möglich","unmöglich"],"Gibt es die Farbe? Gibt es auch eine andere?",`Das ist ${a}.`)}
+   return mc(`Im Sack: ${bag}<br>Welche Farbe ziehst du eher?`,r>b?"Rot":b>r?"Blau":"Beide gleich",["Rot","Blau","Beide gleich"],"Zähle beide Farben.",`Rot: ${r}, Blau: ${b}`)}
+  const names=["Äpfel","Birnen","Kirschen"],v=names.map(()=>R(2,l===1?6:12)*(l===3?5:1)),table=`<table style="max-width:260px;margin:auto">${names.map((n,i)=>`<tr><td>${n}</td><td><b>${v[i]}</b></td></tr>`).join("")}</table>`;
+  if(Math.random()<.5)return num("Wie viele Früchte sind es zusammen?",v[0]+v[1]+v[2],"Addiere alle Zahlen der Tabelle.",v.join(" + "),table);
+  const hi=Math.max(...v),lo=Math.min(...v);return num("Wie groß ist der Unterschied zwischen der größten und der kleinsten Anzahl?",hi-lo,"Größte Zahl minus kleinste Zahl.",`${hi} − ${lo} = ${hi-lo}`,table)
+ },
+ explore(el){
+  const c={"🔴":0,"🔵":0};
+  const draw=last=>{el.innerHTML=`<p class="big">Im Sack: 🔴🔴🔴🔵</p><p class="q">${last||"❔"}</p><div class="row"><button class="main" data-n="1">1× ziehen</button><button data-n="20">20× ziehen</button></div><p class="big">Rot: ${c["🔴"]} · Blau: ${c["🔵"]}</p><p style="text-align:center">Jede Kugel kommt danach zurück in den Sack. Welche Farbe kommt öfter? Warum?</p>`;
+   el.querySelectorAll("button").forEach(b=>b.onclick=()=>{let k;for(let i=0;i<+b.dataset.n;i++){k=pick(["🔴","🔴","🔴","🔵"]);c[k]++}draw(k)})};draw();
+ }}
+];
+
+
+/* ---------- Der Sternenpfad: Reihenfolge wie in "Denken und Rechnen" (BW) ---------- */
+const O=Object.fromEntries(Z.map(z=>[z.id,z]));
+const mix=(...g)=>l=>pick(g)(l);
+function cards(list){return el=>{let i=0;const draw=()=>{const [t,v]=list[i];el.innerHTML=`${v||""}<p class="big">${t}</p><div class="row"><button class="main">${i<list.length-1?"Weiter":"Nochmal von vorn"}</button></div><p style="text-align:center">${i+1} / ${list.length}</p>`;el.querySelector("button").onclick=()=>{i=(i+1)%list.length;draw()}};draw()}}
+const svg=(w,h,inner,label)=>`<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${label}">${inner}</svg>`;
+
+/* Zahlen */
+const zahl=max=>l=>{const top=max(l),n=R(Math.floor(top/10),top-1),t=pick(["stelle","vergleich","nachbar","runden","bauen"]);
+ if(t==="stelle"){const d=String(n),i=R(0,d.length-1),nm=["Einer","Zehner","Hunderter","Tausender","Zehntausender","Hunderttausender"];return num(`Welche Ziffer steht in ${fmt(n)} an der Stelle: ${nm[i]}?`,+d[d.length-1-i],"Zähle die Stellen von rechts.",`Von rechts gezählt ist es die ${i+1}. Ziffer.`)}
+ if(t==="vergleich"){const m=Math.random()<.15?n:n+pick([-1,1])*pick([1,10,100]);return mc(`Welches Zeichen passt?<br>${fmt(n)} ☐ ${fmt(m)}`,n<m?"<":n>m?">":"=",["<",">","="],"Vergleiche von links nach rechts.","Die offene Seite zeigt zur größeren Zahl.")}
+ if(t==="nachbar"){const d=pick([1,-1,10,-10,100]),r=n+d;return num(`${fmt(n)} ${d>0?"+":"−"} ${Math.abs(d)} = ?`,r,"Nur wenige Stellen ändern sich.",`Ergebnis: ${fmt(r)}`)}
+ if(t==="runden"){const q=pick([10,100,1000].filter(v=>v<top));return num(`Runde ${fmt(n)} auf ${{10:"Zehner",100:"Hunderter",1000:"Tausender"}[q]}.`,Math.round(n/q)*q,"0–4 abrunden, 5–9 aufrunden.",`${fmt(n)} ≈ ${fmt(Math.round(n/q)*q)}`)}
+ const parts=String(n).split("").map((c,i,a)=>+c*10**(a.length-1-i)).filter(Boolean);return num(`Welche Zahl ist das?<br>${shuffle(parts).map(fmt).join(" + ")}`,n,"Ordne zuerst von groß nach klein.",`Die Zahl ist ${fmt(n)}.`)};
+
+/* Rechnen */
+const plusminus=(max,op)=>l=>{const top=max(l);let a=R(Math.floor(top/10),top-1),b=R(Math.floor(top/10),top-1);const plus=op?op==="+":Math.random()<.5;
+ if(!plus&&b>a)[a,b]=[b,a];const r=plus?a+b:a-b;return num(`${fmt(a)} ${plus?"+":"−"} ${fmt(b)} = ?`,r,"Schreibe untereinander: Einer unter Einer. Beginne rechts.",`${fmt(a)} ${plus?"+":"−"} ${fmt(b)} = ${fmt(r)}`)};
+const einmaleins=l=>{const a=R(2,l===1?5:10),b=R(2,10);if(Math.random()<.5)return num(`${a*b} : ${b} = ?`,a,`${b} mal wie viel ist ${a*b}?`,`${a} · ${b} = ${a*b}`);return O.mal.gen(1)};
+const zehner=l=>{const a=R(2,9),b=R(2,9),f=l===3?100:10;return Math.random()<.5?num(`${a} · ${b*f} = ?`,a*b*f,`Rechne erst ${a} · ${b}.`,`${a} · ${b} = ${a*b}, dann die Nullen anhängen.`):num(`${fmt(a*b*f)} : ${a} = ?`,b*f,`Rechne erst ${a*b} : ${a}.`,`${a*b} : ${a} = ${b}, dann die Nullen anhängen.`)};
+const stufen=l=>{const f=pick([10,100,1000]),a=R(2,l===1?9:99);return Math.random()<.6?num(`${a} · ${fmt(f)} = ?`,a*f,"Die Nullen wandern mit.",`${a} · ${fmt(f)} = ${fmt(a*f)}`):num(`${fmt(a*f)} : ${fmt(f)} = ?`,a,"Streiche gleich viele Nullen.",`${a} · ${fmt(f)} = ${fmt(a*f)}`)};
+const malSchrift=l=>{const a=R(102,l===1?333:2999),b=l===3?R(12,49):R(2,l===1?3:9);return num(`${fmt(a)} · ${b} = ?`,a*b,"Multipliziere jede Stelle einzeln und merke den Übertrag.",b>9?`${fmt(a)} · ${b-b%10} + ${fmt(a)} · ${b%10} = ${fmt(a*b)}`:`${fmt(a)} · ${b} = ${fmt(a*b)}`)};
+const divRest=l=>O.geteilt.gen(2);
+const divGross=l=>{const b=R(2,l===1?4:9),q=R(l===1?21:112,l===3?1450:320);return num(`${fmt(b*q)} : ${b} = ?`,q,"Teile von links: Stelle für Stelle.",`Probe: ${fmt(q)} · ${b} = ${fmt(b*q)}`)};
+const folge=l=>{const d=pick(l===1?[2,5,10]:l===2?[3,4,6,9,25,50]:[11,99,125,250,1000]),a=R(1,20)*(l===3?10:1),f=[0,1,2,3].map(i=>a+i*d);return num(`Wie geht es weiter?<br>${f.map(fmt).join(", ")}, ☐`,a+4*d,"Wie groß ist der Abstand von Zahl zu Zahl?",`Immer +${d}`)};
+const kombi=l=>{const a=R(2,l+2),b=R(2,l+2);return num(`${a} Mützen und ${b} Schals: Wie viele verschiedene Paare aus einer Mütze und einem Schal gibt es?`,a*b,"Zu jeder Mütze passt jeder Schal.",`${a} · ${b} = ${a*b}`)};
+const teiler=l=>{const b=R(3,9),m=b*R(3,l*4+4);if(Math.random()<.5)return mc(`Welche Zahl ist ein Vielfaches von ${b}?`,m,[m+1,m-1,m+2,m-2].filter(x=>x%b),`Denk an die ${b}er-Reihe.`,`${m/b} · ${b} = ${m}`);const n=pick([12,18,20,24,30,36]),t=pick([2,3,4,5,6,9,10,12].filter(x=>n%x===0));return mc(`Welche Zahl ist ein Teiler von ${n}?`,t,[5,7,8,9,11,13].filter(x=>n%x),`Durch welche Zahl kann man ${n} ohne Rest teilen?`,`${n} : ${t} = ${n/t}`)};
+
+/* Größen */
+const einheit=(...units)=>l=>{const [G,K,f]=pick(units),x=R(2,l===1?9:25);
+ if(l===1)return num(`${x} ${G} = ☐ ${K}`,x*f,`1 ${G} = ${fmt(f)} ${K}`,`${x} · ${fmt(f)} = ${fmt(x*f)}`);
+ if(Math.random()<.5)return num(`${fmt(x*f)} ${K} = ☐ ${G}`,x,`${fmt(f)} ${K} = 1 ${G}`,`${fmt(x*f)} : ${fmt(f)} = ${x}`);
+ const y=R(1,f-1);return num(`${x} ${G} ${y} ${K} = ☐ ${K}`,x*f+y,`Verwandle zuerst ${x} ${G}.`,`${fmt(x*f)} + ${y} = ${fmt(x*f+y)} ${K}`)};
+const laengen=einheit(["m","cm",100],["km","m",1000],["cm","mm",10]);
+const gewichte=einheit(["kg","g",1000],["t","kg",1000]);
+const hohlmass=mix(einheit(["l","ml",1000]),l=>{const v=pick([100,200,250,500]),n=1000/v*R(1,l+1);return num(`Wie viele Gläser mit ${v} ml kann man mit ${n*v/1000} l füllen?`,n,"1 l = 1.000 ml",`${fmt(n*v)} : ${v} = ${n}`)});
+const geld=l=>{const p=l===1?R(1,9)*100:l===2?R(11,95)*10:R(105,1895),g=l===1?1000:Math.ceil((p+1)/500)*500;return mc(`Du bezahlst ${eur(p)} mit ${eur(g)}. Wie viel bekommst du zurück?`,eur(g-p),[eur(g-p+100),eur(g-p+10),eur(Math.abs(g-p-100)),eur(g-p+50)],"Ergänze vom Preis bis zum Geld.",`${eur(g)} − ${eur(p)} = ${eur(g-p)}`)};
+const zeit=l=>O.uhr.gen(l);
+
+/* Geometrie */
+const falten=l=>{const k=R(1,l+1);return Math.random()<.5?num(`Du faltest ein Blatt ${k}-mal in der Mitte. Wie viele Schichten liegen übereinander?`,2**k,"Bei jedem Falten verdoppelt es sich.",`${Array(k).fill(2).join(" · ")} = ${2**k}`):num(`Du faltest ein Blatt ${k}-mal in der Mitte und stichst 1 Loch durch alle Schichten. Wie viele Löcher siehst du nach dem Öffnen?`,2**k,"Jede Schicht bekommt ein Loch.",`${2**k} Schichten, also ${2**k} Löcher.`)};
+const formen=l=>{const f=pick([["Dreieck",3],["Quadrat",4],["Rechteck",4],["Fünfeck",5],["Sechseck",6]]);return num(`Wie viele Ecken hat ein ${f[0]}?`,f[1],"Stell dir die Form vor.",`${f[1]} Ecken`)};
+const linien=l=>{const t=pick(["parallel","senkrecht","schräg"]),a=R(-20,20),line=(x,y,d,len)=>{const r=d*Math.PI/180,dx=Math.cos(r)*len/2,dy=Math.sin(r)*len/2;return `<line x1="${x-dx}" y1="${y-dy}" x2="${x+dx}" y2="${y+dy}" stroke="#7a4fd0" stroke-width="5"/>`};
+ const v=t==="parallel"?line(110,45,a,160)+line(110,105,a,160):t==="senkrecht"?line(110,75,a,160)+line(110,75,a+90,130):line(110,75,a,160)+line(110,75,a+pick([35,45,140]),130);
+ return mc("Wie liegen die beiden Linien zueinander?",t==="senkrecht"?"senkrecht (rechter Winkel)":t==="parallel"?"parallel":"weder noch",["parallel","senkrecht (rechter Winkel)","weder noch"],"Parallel: immer gleicher Abstand. Senkrecht: wie die Ecke eines Heftes.",t==="schräg"?"Sie kreuzen sich schräg.":`Sie sind ${t}.`,svg(220,150,v,"Zwei Linien"))};
+const kreis=l=>{const r=R(2,l*8+4);return Math.random()<.5?num(`Ein Kreis hat den Radius ${r} cm. Wie lang ist der Durchmesser (in cm)?`,2*r,"Der Durchmesser ist doppelt so lang wie der Radius.",`2 · ${r} = ${2*r}`):num(`Ein Kreis hat den Durchmesser ${2*r} cm. Wie lang ist der Radius (in cm)?`,r,"Der Radius ist halb so lang.",`${2*r} : 2 = ${r}`)};
+const symm=l=>{const f=pick([["Quadrat",4,'<rect x="50" y="20" width="100" height="100"/>'],["Rechteck",2,'<rect x="30" y="35" width="140" height="75"/>'],["gleichseitiges Dreieck",3,'<polygon points="100,20 160,124 40,124"/>'],["regelmäßiges Sechseck",6,'<polygon points="160,70 130,122 70,122 40,70 70,18 130,18"/>']]);
+ return num(`Wie viele Symmetrieachsen hat dieses ${f[0]}?`,f[1],"Wo kannst du falten, sodass beide Hälften genau aufeinanderliegen?",`Es sind ${f[1]} Achsen.`,svg(200,140,`<g fill="#cdeccf" stroke="#2f9e62" stroke-width="3">${f[2]}</g>`,f[0]))};
+const koerper=l=>{const k=pick([["ein Würfel",6,8,12],["ein Quader",6,8,12],["eine quadratische Pyramide",5,5,8]]),i=R(1,3),w=["","Flächen","Ecken","Kanten"][i];return num(`Wie viele ${w} hat ${k[0]}?`,k[i],"Denk an eine Schachtel oder ein Zeltdach.",`${k[i]} ${w}`)};
+const bauen=l=>{const h=[0,1,2].slice(0,l===1?2:3).map(()=>[R(1,3),R(1,3),R(0,l)]),n=h.flat().reduce((a,b)=>a+b,0);
+ return num("Das ist ein Bauplan von oben. Jede Zahl sagt, wie hoch der Turm ist. Wie viele Würfel brauchst du?",n,"Addiere alle Zahlen.",h.flat().join(" + ")+" = "+n,`<table style="width:auto;margin:auto;font-size:24px">${h.map(r=>`<tr>${r.map(c=>`<td style="border:2px solid #7a4fd0;width:46px;text-align:center">${c}</td>`).join("")}</tr>`).join("")}</table>`)};
+const flaeche=l=>{const w=R(2,l===3?12:8),h=R(2,l===3?8:5);return Math.random()<.5?num("Wie groß ist die Fläche? (Anzahl Kästchen)",w*h,"Reihen mal Kästchen pro Reihe.",`${w} · ${h} = ${w*h}`,rectSvg(w,h)):num("Wie groß ist der Umfang? (in Kästchenlängen)",2*(w+h),"Einmal außen herum.",`${w} + ${h} + ${w} + ${h} = ${2*(w+h)}`,rectSvg(w,h))};
+const raum=l=>{const a=R(2,l+3),b=R(2,4),c=R(2,l+2);return num(`Ein Quader ist ${a} Würfel lang, ${b} Würfel breit und ${c} Würfel hoch. Wie viele Würfel passen hinein?`,a*b*c,"Rechne erst eine Schicht, dann alle Schichten.",`${a} · ${b} = ${a*b}, dann · ${c} = ${a*b*c}`)};
+const massstab=l=>{const m=pick(l===1?[2,5,10]:[10,100,1000]),x=R(2,l*6+3);return Math.random()<.6?num(`Maßstab 1 : ${fmt(m)}. Auf dem Plan sind es ${x} cm. Wie viele cm sind es in Wirklichkeit?`,x*m,`1 cm auf dem Plan sind ${fmt(m)} cm in echt.`,`${x} · ${fmt(m)} = ${fmt(x*m)}`):num(`Maßstab 1 : ${fmt(m)}. In Wirklichkeit sind es ${fmt(x*m)} cm. Wie viele cm sind es auf dem Plan?`,x,"Plan ist kleiner: Du musst teilen.",`${fmt(x*m)} : ${fmt(m)} = ${x}`)};
+const zufall=l=>O.zufall.gen(l),sach=l=>O.sach.gen(l);
+
+/* Stationen: [id, Klasse, Seiten, Symbol, Name, Erklärung, Aufgaben, Entdecken] */
+const tafel=(...t)=>cards(t.map(x=>[x]));
+const P=[
+["3-01",3,"","🌱","Einmaleins und Teilen","Mal und Geteilt gehören zusammen wie zwei Freunde.",einmaleins,O.mal.explore],
+["3-02",3,"","📄","Falten","Beim Falten verdoppeln sich die Schichten.",falten,tafel("Nimm ein echtes Blatt und falte es einmal: 2 Schichten.","Noch einmal falten: 4 Schichten.","Jedes Falten verdoppelt: 2, 4, 8, 16 …")],
+["3-03",3,"","🌲","Zahlen bis 1.000","10 Einer sind 1 Zehner. 10 Zehner sind 1 Hunderter.",zahl(()=>1000),O.zahlen.explore],
+["3-04",3,"","🌉","Plus und Minus bis 1.000","Rechne in kleinen Schritten: erst Hunderter, dann Zehner, dann Einer.",plusminus(l=>l===1?200:1000),tafel("356 + 237: erst 356 + 200 = 556","dann 556 + 30 = 586","dann 586 + 7 = 593. Fertig!")],
+["3-05",3,"","🎲","Körper und Bauen","Körper haben Flächen, Ecken und Kanten.",mix(koerper,bauen),tafel("Ein Würfel hat 6 Flächen, 8 Ecken und 12 Kanten.","Im Bauplan sagt jede Zahl, wie viele Würfel übereinander stehen.")],
+["3-06",3,"","📚","Sachaufgaben","Erst lesen, dann überlegen, dann rechnen.",sach,O.sach.explore],
+["3-07",3,"","➕","Schriftliches Addieren","Spalte für Spalte, immer von rechts.",plusminus(l=>[500,1000,10000][l-1],"+"),O.plusminus.explore],
+["3-08",3,"","📏","Längen","1 m = 100 cm, 1 km = 1.000 m, 1 cm = 10 mm.",laengen,tafel("1 cm = 10 mm: etwa so breit wie dein Finger.","1 m = 100 cm: etwa ein großer Schritt.","1 km = 1.000 m: etwa 15 Minuten zu Fuß.")],
+["3-09",3,"","➖","Schriftliches Subtrahieren","Minus rechnen wir auch Spalte für Spalte, von rechts. Nimm den Weg aus deiner Schule.",plusminus(l=>[500,1000,10000][l-1],"-"),tafel("Schreibe die größere Zahl oben, Einer unter Einer.","Beginne bei den Einern. Reicht es nicht, hilft der Übertrag, so wie ihr es in der Schule macht.","Probe: Ergebnis + abgezogene Zahl = Startzahl.")],
+["3-10",3,"","🦋","Symmetrie","Symmetrisch heißt: Beide Hälften passen genau aufeinander.",symm,tafel("Ein Schmetterling ist symmetrisch: links wie rechts.","Die Faltlinie heißt Symmetrieachse.","Manche Formen haben mehrere Achsen.")],
+["3-11",3,"","⚖️","Gewichte","1 kg = 1.000 g und 1 t = 1.000 kg.",gewichte,tafel("Eine Tafel Schokolade wiegt etwa 100 g.","Eine Packung Mehl wiegt 1 kg = 1.000 g.","Ein kleines Auto wiegt etwa 1 t = 1.000 kg.")],
+["3-12",3,"","🔟","Mal und Geteilt mit Zehnern","Kleine Aufgabe, große Aufgabe: 3 · 4 und 3 · 40.",zehner,tafel("3 · 4 = 12","3 · 40 = 120, weil es 3 · 4 Zehner sind.","120 : 3 = 40. Das ist die Umkehrung.")],
+["3-13",3,"","🧺","Rechnen mit Geld","1 € = 100 ct.",geld,O.groessen.explore],
+["3-14",3,"","🕳️","Teilen mit Rest","Was nicht mehr gerecht verteilt werden kann, ist der Rest.",divRest,O.geteilt.explore],
+["3-15",3,"","🔢","Zahlenfolgen und Formen","Finde die Regel!",mix(folge,formen),tafel("2, 4, 6, 8 … Die Regel ist: immer + 2.","Vergleiche zwei Nachbarn, dann prüfe die Regel an den nächsten.")],
+["3-16",3,"","🕰️","Zeit","1 Stunde = 60 Minuten, 1 Minute = 60 Sekunden.",zeit,O.uhr.explore],
+["3-17",3,"","🗺️","Flächen","Fläche ist innen, Umfang ist außen herum.",flaeche,O.geo.explore],
+["3-18",3,"","📊","Daten und Zufall","Tabellen lesen und Chancen vergleichen.",zufall,O.zufall.explore],
+
+["4-01",4,"4–12","🏁","Wiederholung: Rechnen bis 1.000","Wir wärmen uns auf: Plus, Minus, Mal und Geteilt.",mix(plusminus(l=>[100,500,1000][l-1]),einmaleins,sach),O.mal.explore],
+["4-02",4,"13–18","🌲","Zahlen bis 10.000","10 Hunderter sind 1 Tausender.",zahl(l=>l===1?1000:10000),O.zahlen.explore],
+["4-03",4,"19–22","🧩","Kopfgeometrie und Falten","Stell dir die Formen im Kopf vor.",mix(falten,formen,bauen),tafel("Zwei gleiche Dreiecke können zusammen ein Quadrat ergeben.","Jedes Falten in der Mitte verdoppelt die Schichten.")],
+["4-04",4,"23–26","🌉","Plus und Minus bis 10.000","Schriftlich rechnen: Spalte für Spalte.",plusminus(l=>l===1?1000:10000),O.plusminus.explore],
+["4-05",4,"27–35","🌌","Zahlen bis 1.000.000","1.000 Tausender sind eine Million!",mix(zahl(l=>[10000,100000,1000000][l-1]),O.zufall.gen),O.zahlen.explore],
+["4-06",4,"36–45","🚀","Große Zahlen plus und minus","Große Zahlen, gleiche Regeln. Prüfe mit dem Überschlag.",mix(plusminus(l=>[10000,100000,1000000][l-1]),folge,kombi,sach),O.plusminus.explore],
+["4-07",4,"46–49","📐","Rechter Winkel, Parallelen, Kreis","Schau genau: Wie liegen die Linien?",mix(linien,linien,kreis),tafel("Ein rechter Winkel sieht aus wie die Ecke deines Heftes.","Parallele Linien haben immer den gleichen Abstand, wie Schienen.","Radius: von der Mitte zum Rand. Durchmesser: einmal quer durch die Mitte.")],
+["4-08",4,"50–57","✖️","Schriftliches Multiplizieren","Erst die Einer, dann die Zehner, dann die Hunderter.",mix(stufen,malSchrift,malSchrift),tafel("243 · 3: erst 3 Einer · 3 = 9","dann 4 Zehner · 3 = 12 Zehner: schreibe 2, merke 1","dann 2 Hunderter · 3 = 6, plus 1 = 7. Ergebnis: 729")],
+["4-09",4,"58–61","🦋","Symmetrie","Beide Hälften passen genau aufeinander.",symm,tafel("Falte in Gedanken: Liegt alles aufeinander, ist es eine Symmetrieachse.","Ein Quadrat hat 4 Achsen.")],
+["4-10",4,"62–67","⚖️","Gewichte","Gramm, Kilogramm, Tonne.",gewichte,tafel("1 kg = 1.000 g","1 t = 1.000 kg","Mit Komma: 1,5 kg sind 1.500 g.")],
+["4-11",4,"68–73","🏗️","Würfelgebäude und Netze","Baue im Kopf!",mix(bauen,bauen,koerper),tafel("Im Bauplan sagt jede Zahl die Höhe des Turms.","Ein Würfelnetz besteht aus 6 Quadraten, die man zum Würfel falten kann.")],
+["4-12",4,"74–75","🎪","Zufall","Sicher, möglich oder unmöglich?",zufall,O.zufall.explore],
+["4-13",4,"76–87","➗","Große Mal- und Geteiltaufgaben","Zerlege große Aufgaben in kleine.",mix(x=>malSchrift(3),divGross,divGross,divRest),tafel("84 : 4: zerlege in 80 : 4 = 20 und 4 : 4 = 1. Zusammen 21.","Schriftlich: teilen, malnehmen, abziehen, nächste Ziffer holen.","Probe: Ergebnis · Teiler, plus Rest = Startzahl.")],
+["4-14",4,"88–95","📏","Längen","Kilometer, Meter, Zentimeter, Millimeter.",laengen,tafel("1 km = 1.000 m","1 m = 100 cm","1 cm = 10 mm")],
+["4-15",4,"96–102","🧪","Liter und Milliliter","1 l = 1.000 ml.",hohlmass,tafel("Eine große Flasche Wasser hat oft 1 l = 1.000 ml.","Ein Glas hat etwa 200 ml. 5 Gläser sind 1 l.")],
+["4-16",4,"103–108","🏰","Fläche, Umfang, Rauminhalt","Außen herum, innen drin und hinein.",mix(flaeche,flaeche,raum),O.geo.explore],
+["4-17",4,"109–113","🕰️","Zeitspannen","Rechne zuerst bis zur vollen Stunde.",zeit,O.uhr.explore],
+["4-18",4,"114–121","🔭","Maßstab, Teiler und Vielfache","Pläne zeigen die Welt ganz klein.",mix(massstab,massstab,teiler),tafel("Maßstab 1 : 100 heißt: 1 cm auf dem Plan sind 100 cm in echt.","Teiler von 12: 1, 2, 3, 4, 6, 12.","Vielfache von 3: 3, 6, 9, 12 …")],
+["4-19",4,"122–128","🏆","Meisterprüfung: Sachaufgaben","Du hast so viel gelernt. Jetzt zeigst du es!",mix(sach,geld,zeit,flaeche,zufall),O.sach.explore]
+].map(([id,k,pages,ic,name,say,gen,explore])=>({id,k,pages,ic,name,say,gen,explore,sub:""}));
+const START=0; /* Beginn bei Klasse 3 */
+
+/* ---------- Speichern ---------- */
+const KEY="sternenwald-v3";
+const PETS=[["🦦","Pippa, die Otterdame"],["🦔","Stups, der Igel"],["🐼","Bo, der Panda"],["🦎","Lumi, der Gecko"]];
+const STICKERS="🌱 🍄 🌷 🦋 🌼 🐝 🌳 🐌 🏡 🌈 🐇 ⛲ 🦢 🍓 🌙 🦌 🎠 🦄 🔭 👑".split(" ");
+const PER=6; /* Sterne pro Sticker */
+const fresh=()=>({name:"",pet:null,stars:0,z:{},days:{},wrong:[],p:{},start:START,token:0,pin:"",wins:0,wishes:{},claimed:{}});
+let S=fresh();
+try{S=Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const zs=id=>S.z[id]||(S.z[id]={n:0,ok:0,level:1,streak:0,miss:0,stars:0});
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const day=()=>S.days[today()]||(S.days[today()]={tasks:0,ok:0,sec:0});
+/* Übungszeit: zählt nur, wenn die Seite sichtbar ist und kürzlich benutzt wurde */
+let lastUse=0;["pointerdown","keydown"].forEach(e=>addEventListener(e,()=>lastUse=Date.now()));
+setInterval(()=>{if(!document.hidden&&Date.now()-lastUse<60000){day().sec+=5;save()}},5000);
+
+/* ---------- Oberfläche ---------- */
+const app=document.getElementById("app");
+const $=s=>app.querySelector(s);
+const pet=()=>PETS[S.pet??0];
+function say(text){if(!window.speechSynthesis)return;speechSynthesis.cancel();const d=document.createElement("div");d.innerHTML=text.replace(/<br>/g,". ").replace(/☐/g," Lücke ").replace(/·/g," mal ").replace(/ : /g," geteilt durch ").replace(/−/g," minus ");const u=new SpeechSynthesisUtterance(d.textContent);u.lang="de-DE";u.rate=.9;speechSynthesis.speak(u)}
+const bubble=t=>`<div class="bubble"><span class="pet">${mascot(S.pet??0,72)}</span><p>${t}</p><button class="speak" aria-label="Vorlesen">🔊</button></div>`;
+const wireSpeak=t=>{const b=$(".speak");if(b)b.onclick=()=>say(t)};
+function screen(title,body,back=home){
+  window.speechSynthesis&&speechSynthesis.cancel();
+  app.innerHTML=`<header><button id="back">⬅️ Zurück</button><h2>${title}</h2><b>⭐ ${S.stars}</b></header>${body}`;
+  $("#back").onclick=back;scrollTo(0,0);
+}
+
+function welcome(){
+  app.innerHTML=`<div class="card" style="text-align:center"><h1>🌟 Die Sternenwald-Schule 🌟</h1><p>Hier lernt jedes Kind mit einem magischen Tierfreund. Welches Tier soll dich begleiten?</p><div class="row">${PETS.map((p,i)=>`<button data-p="${i}" aria-pressed="false">${mascot(i,96)}<br>${p[1]}</button>`).join("")}</div><p>Wie heißt du?<br><input type="text" id="n" maxlength="16" autocomplete="off"></p><button class="main" id="go">Los geht's!</button><p id="m" class="fb no"></p></div>`;
+  let sel=null;
+  app.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{sel=+b.dataset.p;app.querySelectorAll("[data-p]").forEach(x=>{x.style.background=x===b?"#eee6ff":"";x.setAttribute("aria-pressed",x===b)})});
+  $("#go").onclick=()=>{if(sel===null){$("#m").textContent="Wähle zuerst ein Tier!";return}S.pet=sel;S.name=$("#n").value.trim();save();home()};
+}
+
+const st=id=>S.p[id]||(S.p[id]={rounds:0,done:false,hard:false,seen:false});
+const current=()=>P.findIndex((x,i)=>i>=S.start&&!st(x.id).done);
+/* ---------- Zeichnungen: Tierfreunde und Zaubergarten ---------- */
+const C=(x,y,r,f,x2="")=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${x2}/>`;
+const E=(x,y,rx,ry,f,x2="")=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" ${x2}/>`;
+const Pa=(d,f,x2="")=>`<path d="${d}" fill="${f}" ${x2}/>`;
+const L=(d,col,w)=>`<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const eye=(x,y,r=4)=>C(x,y,r,"#2b2340")+C(x+r*.35,y-r*.35,r*.35,"#fff");
+const blush=(x,y)=>E(x,y,5,3,"#f29a9a",'opacity=".7"');
+
+/* Tierfreunde, gezeichnet in einem Feld von 100 × 100 */
+const MASCOTS=[
+ ()=>L("M70 84Q94 86 90 62","#8a5a44",11)+E(50,72,24,25,"#a06c50")+E(50,77,15,18,"#f0d9bd")+C(29,20,8,"#8a5a44")+C(71,20,8,"#8a5a44")+E(50,36,27,24,"#a06c50")+E(50,45,18,13,"#f0d9bd")+eye(39,32)+eye(61,32)+E(50,40,5,3.5,"#2b2340")+L("M44 47q6 6 12 0","#2b2340",2)+L("M33 43h-13M34 48l-12 4M67 43h13M66 48l12 4","#fff",1.2)+blush(30,42)+blush(70,42)+E(40,70,5,8,"#8a5a44")+E(60,70,5,8,"#8a5a44")+E(38,95,10,5,"#8a5a44")+E(62,95,10,5,"#8a5a44"),
+ ()=>Pa("M14 80L8 66l9-3-7-13 11-1-3-15 12 4 3-16 10 8 8-14 7 13 13-9 1 15 14-3-5 14 13 4-9 10 10 10-10 4 3 13Z","#7a5543")+E(50,66,27,28,"#f3dcc0")+C(31,42,6,"#d9b495")+C(69,42,6,"#d9b495")+eye(40,60)+eye(60,60)+E(50,70,5.5,4,"#2b2340")+L("M43 77q7 6 14 0","#2b2340",2)+blush(32,71)+blush(68,71)+E(38,95,9,5,"#c79c7c")+E(62,95,9,5,"#c79c7c"),
+ ()=>E(50,75,25,22,"#fff")+E(27,70,9,15,"#34304a",'transform="rotate(25 27 70)"')+E(73,70,9,15,"#34304a",'transform="rotate(-25 73 70)"')+E(36,93,12,7,"#34304a")+E(64,93,12,7,"#34304a")+C(27,17,11,"#34304a")+C(73,17,11,"#34304a")+E(50,37,30,26,"#fff")+E(38,36,8,10,"#34304a",'transform="rotate(30 38 36)"')+E(62,36,8,10,"#34304a",'transform="rotate(-30 62 36)"')+eye(39,35,4)+eye(61,35,4)+C(39,35,4.8,"none",'stroke="#fff" stroke-width="1"')+C(61,35,4.8,"none",'stroke="#fff" stroke-width="1"')+E(50,47,5,3.5,"#34304a")+L("M44 53q6 5 12 0","#34304a",2)+blush(28,48)+blush(72,48),
+ ()=>L("M58 84Q92 96 90 70T72 62","#4bb783",10)+L("M36 66L18 60M64 66l18-6M40 84L24 94M60 84l16 10","#4bb783",8)+[[18,60],[82,60],[24,94],[76,94]].map(([x,y])=>C(x,y,6,"#6fd3a0")).join("")+E(50,70,19,24,"#5cc894")+E(50,74,11,17,"#d7f5c9")+E(50,34,29,23,"#5cc894")+C(30,22,12,"#5cc894")+C(70,22,12,"#5cc894")+C(30,23,8,"#fff")+C(70,23,8,"#fff")+eye(31,24,5)+eye(69,24,5)+L("M36 43q14 11 28 0","#24533c",2.5)+blush(27,39)+blush(73,39)+C(45,62,3,"#3aa574")+C(57,68,2.5,"#3aa574")
+];
+const mascot=(i,size)=>`<svg width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true" style="margin:0;flex:none">${MASCOTS[i]()}</svg>`;
+
+/* Gartendinge: Ursprung (0,0) ist der Punkt, an dem das Ding steht */
+const glow=(x,y,r)=>C(x,y,r*2.6,"#fff1a8",'opacity=".18"')+C(x,y,r,"#fff1a8");
+const DRAW={
+ oak:c=>Pa("M-6 0q4-24 0-44h12q-4 20 0 44Z","#7b5a48")+C(-22,-56,22,c)+C(22,-56,22,c)+C(0,-74,28,c)+C(0,-52,24,c)+C(-10,-82,11,"#fff",'opacity=".18"')+[[-20,-62],[14,-78],[24,-50],[-4,-48]].map(([x,y])=>C(x,y,3.5,"#ffd9e6")).join(""),
+ pine:c=>Pa("M-5 0v-18h10V0Z","#6d5043")+Pa("M0-100L24-60H12L32-32H16L38-12H-38L-16-32H-32L-12-60H-24Z",c)+Pa("M0-100L-24-60H-12L-32-32H-16L-38-12H0Z","#fff",'opacity=".12"'),
+ bush:c=>C(-16,-10,14,c)+C(16,-10,14,c)+C(0,-18,18,c)+[[-14,-14],[2,-26],[14,-8]].map(([x,y])=>C(x,y,3.5,"#ff8fab")).join(""),
+ tulip:c=>L("M0 0V-24","#3f8f5f",3)+Pa("M0-4Q-14-8-12-20Q-2-16 0-4ZM0-6Q14-10 12-22Q2-18 0-6Z","#4fa772")+Pa("M-10-40l5 6 5-9 5 9 5-6q3 20-10 20t-10-20Z",c),
+ daisy:c=>L("M0 0Q-3-14 0-26","#3f8f5f",3)+[0,60,120,180,240,300].map(a=>E(0,-37,5,9,c,`transform="rotate(${a} 0 -28)"`)).join("")+C(0,-28,6,"#ffc94d"),
+ mushroom:c=>Pa("M-7 0q-2-16 2-20h10q4 4 2 20Z","#fbf1de")+Pa("M-24-18Q-22-46 0-46T24-18Q0-12-24-18Z",c)+C(-10,-30,4,"#fff")+C(6,-37,3,"#fff")+C(12,-25,3.5,"#fff"),
+ lantern:()=>L("M0 0V-46","#4a3f5c",4)+glow(0,-55,9)+Pa("M-10-66h20l-4-8H-6Z","#4a3f5c")+L("M-8-64l2 18h12l2-18","#4a3f5c",2),
+ house:()=>Pa("M-34 0v-42h68V0Z","#f6e3c5")+Pa("M-44-38L0-78 44-38Z","#b4546a")+Pa("M14-60v-16h12v27Z","#8d4356")+Pa("M-8 0v-20a8 8 0 0 1 16 0V0Z","#7b5a48")+[-22,22].map(x=>C(x,-24,8,"#ffe08a",'stroke="#7b5a48" stroke-width="2.5"')).join(""),
+ castle:()=>Pa("M-34 0v-46h68V0Z","#d9cdf0")+[-42,24].map(x=>Pa(`M${x} 0v-66h18V0Z`,"#c7b6e8")+Pa(`M${x-4}-66L${x+9}-94 ${x+22}-66Z`,"#7a4fd0")).join("")+Pa("M-12-46v-28h24v28Z","#e6dcf8")+Pa("M-17-74L0-108 17-74Z","#9a6fe0")+Pa("M-10 0v-18a10 10 0 0 1 20 0V0Z","#5b3f8f")+C(0,-60,5,"#ffe08a")+L("M0-108v-12","#5b3f8f",2)+Pa("M0-120l14 4-14 5Z","#f2b731"),
+ fountain:()=>E(0,-6,34,10,"#b9b4c9")+E(0,-9,28,7,"#8fd3f0")+Pa("M-5-10v-26h10v26Z","#cfcadd")+E(0,-36,16,5,"#cfcadd")+L("M0-38Q-4-62-18-44M0-38Q4-62 18-44M0-38v-22","#bfeaff",3),
+ bench:()=>L("M-24 0v-18M24 0v-18M-24-18v-16M24-18v-16","#6d5043",4)+Pa("M-32-36h64v7h-64ZM-30-20h60v7h-60Z","#c88c5a"),
+ swing:()=>L("M-34 0L-20-72M34 0L20-72M-20-72h40","#8a624c",5)+L("M-8-71v45M8-71v45","#e8d3a6",2)+Pa("M-13-28h26v6h-26Z","#e0567a"),
+ well:()=>Pa("M-20 0v-24h40V0Z","#aaa3bb")+L("M-17-24v-24M17-24v-24","#7b5a48",4)+Pa("M-28-46L0-66 28-46Z","#2f7d78")+L("M0-48v14","#7b5a48",1.5)+Pa("M-6-36h12l-2 9h-8Z","#c88c5a"),
+ signpost:()=>L("M0 0V-42","#7b5a48",5)+Pa("M-22-52h36l10 9-10 9h-36Z","#c88c5a")+Pa("M-2-49l2 4 5 1-3 3 1 5-5-2-4 2v-5l-3-3 5-1Z","#ffe08a"),
+ pumpkin:c=>E(-10,-14,13,14,c)+E(10,-14,13,14,c)+E(0,-15,11,15,c)+L("M0-29q0-8 7-10","#3f8f5f",4),
+ rock:()=>Pa("M-24 0q-2-22 18-24t24 14q8 2 6 10Z","#a6a0b8")+E(-6,-18,9,4,"#fff",'opacity=".25"'),
+ rabbit:()=>E(0,-14,15,14,"#f4eef8")+C(14,-9,6,"#fff")+E(-12,-46,4,13,"#f4eef8",'transform="rotate(-12 -12 -46)"')+E(-2,-47,4,13,"#f4eef8")+C(-8,-28,11,"#f4eef8")+eye(-12,-30,2.2)+C(-18,-26,2,"#f29a9a"),
+ snail:c=>Pa("M-24 0q0-8 10-8h34q4 4-2 8Z","#e9c49a")+L("M-18-6q-4-12-8-14M-12-8q0-10 2-14","#e9c49a",3)+C(6,-18,15,c)+L("M6-18m-8 0a8 8 0 1 1 8 8a4 4 0 1 1 0-8","#fff",2.5),
+ hedge:()=>Pa("M-16 0q0-24 18-22t18 22Z","#7a5543")+C(-14,-7,8,"#f3dcc0")+eye(-16,-9,2)+C(-22,-6,2.2,"#2b2340"),
+ duck:c=>E(2,-9,19,10,c)+C(-13,-23,9,c)+Pa("M-21-24l-9 3 9 4Z","#f29c38")+eye(-15,-25,2)+Pa("M6-12q10-6 14 4q-10 4-14-4Z","#000",'opacity=".12"')+L("M-22 2h46","#d8f4ff",2),
+ frog:()=>E(0,-10,17,11,"#6cc36a")+C(-9,-21,7,"#6cc36a")+C(9,-21,7,"#6cc36a")+eye(-9,-22,3)+eye(9,-22,3)+L("M-8-8q8 6 16 0","#285c33",2),
+ lily:()=>E(0,0,22,8,"#3f9d6a")+[-40,0,40].map(a=>E(0,-10,5,11,"#ffb7d0",`transform="rotate(${a} 0 0)"`)).join("")+C(0,-4,4,"#ffd85c"),
+ butterfly:c=>E(-10,-6,10,9,c,'transform="rotate(20 -10 -6)"')+E(10,-6,10,9,c,'transform="rotate(-20 10 -6)"')+E(-7,7,7,6,c)+E(7,7,7,6,c)+L("M0-8V11M0-8l-5-8M0-8l5-8","#3a2f55",2.5),
+ bird:c=>E(0,0,13,9,c)+C(10,-7,7,c)+Pa("M16-9l8 3-8 3Z","#f2b731")+eye(12,-9,1.8)+Pa("M-6-2q8-18 14 0Z","#fff",'opacity=".45"')+Pa("M-11 0l-12-6 3 11Z",c),
+ owl:()=>L("M-30 2Q0 8 32-2","#6d5043",6)+E(0,-18,16,20,"#a9785c")+E(0,-10,10,11,"#f0d9bd")+Pa("M-15-32l-1-12 11 7ZM15-32l1-12-11 7Z","#a9785c")+C(-6,-26,7,"#fff")+C(6,-26,7,"#fff")+eye(-6,-26,3.5)+eye(6,-26,3.5)+Pa("M-3-20h6l-3 6Z","#f2b731"),
+ moon:()=>C(0,0,44,"#fff1c4",'opacity=".15"')+Pa("M8-28A30 30 0 1 0 28 14A25 25 0 1 1 8-28Z","#fff1c4"),
+ rainbow:()=>["#ff8fa3","#ffc078","#ffe68a","#9be3a8","#8cc8ff","#c3a5ff"].map((c,i)=>L(`M${-150+i*9} 0A${150-i*9} ${150-i*9} 0 0 1 ${150-i*9} 0`,c,9)).join(""),
+ balloon:c=>Pa("M0-34C24-34 26 0 0 14C-26 0-24-34 0-34Z",c)+L("M-9 6l3 14M9 6l-3 14","#6d5043",1.5)+Pa("M-8 20h16v11h-16Z","#c88c5a")+E(-8,-18,4,9,"#fff",'opacity=".35"'),
+ kite:c=>Pa("M0-24L17 0 0 24-17 0Z",c)+L("M0-24v48M-17 0h34","#fff",1.5)+L("M0 24q14 12 2 24t4 22","#f4eef8",1.5),
+ star:()=>glow(0,0,3)+Pa("M0-20l5 14 15 1-12 9 4 15-12-9-12 9 4-15-12-9 15-1Z","#ffe08a"),
+ flies:()=>[[0,0],[34,-18],[-30,-26],[18,-44],[-52,6]].map(([x,y])=>glow(x,y,3)).join("")
+};
+/* Reihenfolge wie die Stationen: [Zeichnung, x, y, Größe, Farbe, Name] */
+const GARDEN=[
+ ["tulip",255,455,1.3,"#ff6f91","eine Tulpe"],["mushroom",610,445,1.1,"#e5586c","ein Glückspilz"],["oak",105,350,1.25,"#4fae7a","ein Blütenbaum"],["butterfly",250,250,1.2,"#ffb15c","ein Schmetterling"],
+ ["house",610,318,1,"","ein Häuschen"],["daisy",180,475,1.2,"#fff","ein Gänseblümchen"],["rabbit",545,462,1.1,"","ein Häschen"],["moon",705,75,1,"","der Mond"],
+ ["lantern",318,398,1,"","eine Laterne"],["pine",722,345,1.15,"#2f7d68","eine Tanne"],["lily",668,414,1,"","eine Seerose"],["duck",722,398,1,"#fff6d6","eine Ente"],
+ ["bush",222,372,1.1,"#3f9d6a","ein Rosenbusch"],["fountain",478,352,1,"","ein Brunnen"],["bird",420,130,1.1,"#6fb7ff","ein Vogel"],["snail",92,470,1,"#c58be8","eine Schnecke"],
+ ["bench",170,405,1.1,"","eine Bank"],["rainbow",400,262,1.55,"","ein Regenbogen"],["tulip",738,470,1.2,"#ffb347","eine orange Tulpe"],["owl",196,296,.9,"","eine Eule"],
+ ["pine",40,362,1,"#3b8f74","eine zweite Tanne"],["frog",622,404,.9,"","ein Frosch"],["pumpkin",352,470,1,"#f59a3e","ein Kürbis"],["balloon",150,120,1.1,"#ff8fa3","ein Heißluftballon"],
+ ["swing",300,330,.95,"","eine Schaukel"],["mushroom",40,452,.85,"#8d6fe0","ein Zauberpilz"],["daisy",665,478,1.1,"#ffd1e3","eine rosa Blume"],["star",300,70,.8,"","ein Glücksstern"],
+ ["well",550,362,.95,"","ein Wunschbrunnen"],["hedge",548,492,1.1,"","ein Igelbaby"],["signpost",440,392,.9,"","ein Wegweiser"],["oak",765,318,.95,"#74b86b","ein großer Baum"],
+ ["kite",560,135,1,"#f2b731","ein Drachen"],["rock",150,452,.8,"","ein Glitzerstein"],["butterfly",520,270,.9,"#ff8fd0","noch ein Schmetterling"],["flies",250,300,1,"","Glühwürmchen"],
+ ["castle",395,292,.95,"","das Sternenschloss"]
+];
+const reward=z=>GARDEN[P.indexOf(z)][5];
+const SKY=["moon","rainbow","balloon","kite","star","bird"];
+const thing=([type,x,y,size,col],neu)=>`<g transform="translate(${x} ${y}) scale(${size})"><g${neu?' class="neu"':""}>${DRAW[type](col)}</g></g>`;
+function garden(){
+  const have=P.map((z,i)=>{const p=st(z.id);if(!p.done)return null;const neu=!p.shown;p.shown=true;return {g:GARDEN[i],neu}}).filter(Boolean);
+  save();
+  const layer=f=>have.filter(f).sort((a,b)=>(b.g[0]==="rainbow")-(a.g[0]==="rainbow")||a.g[2]-b.g[2]).map(o=>thing(o.g,o.neu)).join("");
+  const stars=[[40,40],[96,96],[190,48],[255,150],[356,38],[468,62],[540,30],[610,160],[770,150],[650,30],[120,185],[488,188]].map(([x,y],i)=>C(x,y,i%3?1.6:2.6,"#fff",'opacity=".8"')).join("");
+  const tufts=[[60,410],[210,436],[320,440],[505,425],[585,488],[700,445],[282,490],[775,430]].map(([x,y])=>L(`M${x-7} ${y}l3-10 4 10 4-13 3 13`,"#2f7d5c",2)).join("");
+  return `<svg class="garden" viewBox="0 0 800 500" role="img" aria-label="Dein Zaubergarten">
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#27285f"/><stop offset=".55" stop-color="#7a6bb5"/><stop offset="1" stop-color="#ffc9a8"/></linearGradient>
+  <linearGradient id="meadow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fc08a"/><stop offset="1" stop-color="#3a8f6a"/></linearGradient></defs>
+  <rect width="800" height="500" fill="url(#sky)"/>${stars}${layer(o=>SKY.includes(o.g[0]))}
+  ${Pa("M0 265Q90 190 200 250T420 235T640 245T800 215V500H0Z","#6d78ad")}
+  ${Pa("M0 305Q130 245 290 295T560 280T800 290V500H0Z","#4f8f8a")}
+  ${Pa("M0 335Q180 300 370 330T800 325V500H0Z","url(#meadow)")}
+  ${Pa("M388 328C420 360 330 385 360 420S430 460 330 500H480C500 455 420 440 420 408S470 355 402 328Z","#ecd6ae")}
+  ${E(682,412,88,30,"#6fc3e0")}${E(682,408,74,21,"#9bdcf0")}${L("M640 405h26M700 420h34","#fff",2)}${tufts}
+  ${layer(o=>!SKY.includes(o.g[0]))}
+  <g class="mascot" id="mascot" role="button" tabindex="0" aria-label="${pet()[1]}">${E(400,474,48,9,"#000",'opacity=".18"')}<g class="hop"><g transform="translate(340 358) scale(1.2)">${MASCOTS[S.pet??0]()}</g></g></g>
+  </svg>`;
+}
+
+function home(){
+  if(S.pet===null)return welcome();
+  window.speechSynthesis&&speechSynthesis.cancel();
+  const t=day().tasks,c=current(),z=P[c],n=P.filter(x=>st(x.id).done).length;
+  const greet=`Hallo${S.name?" "+S.name.replace(/[<>&]/g,""):""}! ${c<0?"Du hast den ganzen Sternenpfad geschafft!":t>=16?"Heute warst du richtig fleißig. Eine Pause tut auch gut!":"Deine nächste Station wartet schon."}`;
+  const path=P.map((x,i)=>({x,i})).filter(o=>o.i>=S.start).map(({x,i})=>`<span class="sticker" title="${x.name}" style="${i===c?"outline:4px solid var(--gold)":""};opacity:${st(x.id).done||i===c?1:.4}">${st(x.id).done?"✅":i===c?x.ic:"🔒"}</span>`).join("");
+  app.innerHTML=`<header><h1>🌟 Sternenwald</h1><b>⭐ ${S.stars}</b></header>
+  ${garden()}
+  <div class="card">${bubble(greet)}</div>
+  <div class="card"><p style="margin-top:0">🏡 ${n===0?"Schaffe deine erste Station, dann wächst etwas in deinem Garten!":n+" von "+P.length+" Überraschungen in deinem Garten"}</p><p><button id="med">🏅 Meine Medaillen</button> ${medalLine()}</p><p>Heute: ${Math.min(t,16)} / 16 Aufgaben</p><div class="bar"><i style="width:${Math.min(100,t/16*100)}%"></i></div></div>
+  ${z?`<div class="card" style="text-align:center"><div style="font-size:64px">${z.ic}</div><h2>${z.name}</h2><p>Klasse ${z.k}${z.pages?" · Buch Seite "+z.pages:""}</p><button class="main" id="go">Weiter auf dem Pfad ➡️</button></div>`:""}
+  <div class="card"><h3>Dein Sternenpfad</h3><div class="row">${path}</div></div>
+  <div class="row"><button id="adult">👪 Für Erwachsene</button><button id="pet">🐾 Tier wechseln</button></div>`;
+  wireSpeak(greet);
+  $("#med").onclick=()=>medals(false);
+  $("#mascot").onclick=()=>say(pick(["Schön, dass du da bist!","Zusammen schaffen wir das!","Unser Garten wird immer schöner!","Fehler sind nicht schlimm. So lernen wir!"]));
+  if(z)$("#go").onclick=()=>zone(z);
+  $("#adult").onclick=()=>report("es");$("#pet").onclick=welcome;scrollTo(0,0);
+}
+
+/* Nur die aktuelle Station ist offen: erst Entdecken, dann Üben; nach jeder Runde gibt es ein Spiel */
+function zone(z){
+  if(P[current()]!==z)return home();
+  const p=st(z.id);
+  screen(`${z.ic} ${z.name}`,`<div class="card">${bubble(z.say)}<p style="text-align:center">${p.seen?"Schaffe 5 von 8 beim ersten Versuch, dann öffnet sich die nächste Station.":"Schau dir zuerst „Entdecken“ an."}</p></div><div class="row"><button class="main" id="e">🔍 Entdecken</button><button class="main" id="u" ${p.seen?"":"disabled style='opacity:.4'"}>✏️ Üben</button><button class="main" id="s" ${S.token?"":"disabled style='opacity:.4'"}>💪 Herausforderung</button></div>`);
+  wireSpeak(z.say);
+  $("#e").onclick=()=>{p.seen=true;save();screen(`${z.ic} Entdecken`,`<div class="card">${bubble(z.say)}<div id="x"></div></div><div class="row"><button class="main" id="u">Jetzt üben ✏️</button></div>`,()=>zone(z));wireSpeak(z.say);z.explore($("#x"));$("#u").onclick=()=>practice(z)};
+  $("#u").onclick=()=>practice(z);
+  $("#s").onclick=()=>{S.token=0;save();pick([balloons,memory])(z)};
+}
+
+/* Ergebnis eines ersten Versuchs verbuchen */
+function record(z,q,first,given){
+  const s=zs(z.id),d=day();s.n++;d.tasks++;let up=0;
+  if(first){s.ok++;d.ok++;s.streak++;s.miss=0;s.stars++;S.stars++;if(s.streak>=4&&s.level<3){s.level++;s.streak=0;up=1}}
+  else{s.streak=0;s.miss++;if(s.miss>=2&&s.level>1){s.level--;s.miss=0}
+    S.wrong.unshift({d:today(),z:z.id,q:q.q,a:q.a,g:String(given).slice(0,20)});S.wrong=S.wrong.slice(0,40)}
+  save();return up;
+}
+const norm=v=>{const t=String(v).trim().replace(/[.\s]/g,"").replace(",",".");return t===""?NaN:Number(t)};
+
+function practice(z){
+  const TOTAL=8;let i=0,right=0;
+  const old=P.filter((x,k)=>k<current()&&(k>=S.start||x.k===3));
+  const plan=Array(TOTAL).fill(z);if(old.length){plan[2]=pick(old);plan[5]=pick(old)}
+  const next=()=>{
+    if(i===TOTAL)return endRound(z,right,TOTAL);
+    const src=plan[i],q=src.gen(zs(src.id).level);let tries=0,done=false;
+    screen(`${z.ic} Aufgabe ${i+1} von ${TOTAL}`,`<div class="card">${src!==z?`<p style="text-align:center">🔁 Wiederholung: ${src.name}</p>`:""}${q.v||""}<div class="q">${q.q}</div><div class="row">${q.c?q.c.map((c,k)=>`<button class="big ans" data-k="${k}"></button>`).join(""):`<input type="text" id="in" inputmode="numeric" autocomplete="off" aria-label="Deine Antwort"><button class="main" id="ok">Prüfen</button>`}</div><div class="fb" id="fb" aria-live="polite"></div><div class="row" id="more"><button class="speak">🔊 Vorlesen</button><button id="tip">💡 Tipp</button></div></div>`,()=>zone(z));
+    wireSpeak(q.q);
+    const fb=(t,c)=>{$("#fb").className="fb "+c;$("#fb").innerHTML=t};
+    let helped=false;
+    $("#tip").onclick=()=>{helped=true;fb("💡 "+q.h,"")};
+    const end=()=>{done=true;i++;app.querySelectorAll(".ans,#ok,#in").forEach(b=>b.disabled=true);$("#tip").remove();const b=document.createElement("button");b.className="main";b.textContent="Weiter ➡️";b.onclick=next;$("#more").append(b);b.focus()};
+    const check=(val,btn)=>{
+      if(done)return;
+      const good=q.c?val===q.a:norm(val)===q.a;
+      if(!q.c&&Number.isNaN(norm(val)))return fb("Schreibe eine Zahl hinein.","no");
+      tries++;
+      if(good){const first=tries===1&&!helped;let up=0;if(tries===1){up=record(src,q,first,val);if(first)right++}
+        fb(`${pick(["Super!","Stark!","Genau!","Klasse gemacht!"])} ${first?"⭐":""}${up?"<br>🚀 Du bist eine Stufe höher!":""}`,"ok");end()}
+      else{if(tries===1)record(src,q,false,val);if(btn)btn.disabled=true;
+        if(tries===1){fb("Fast! Probier es noch einmal. 💡 "+q.h,"no");const inp=$("#in");if(inp)inp.select()}
+        else{fb(`Das war knifflig. Richtig ist <b>${typeof q.a==="number"?fmt(q.a):q.a.replace("<","&lt;")}</b>.<br>${q.x}`,"no");end()}}
+    };
+    if(q.c)app.querySelectorAll(".ans").forEach(b=>{b.textContent=q.c[+b.dataset.k];b.onclick=()=>check(q.c[+b.dataset.k],b)});
+    else{const inp=$("#in");inp.focus();$("#ok").onclick=()=>check(inp.value);inp.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();check(inp.value)}}}
+  };next();
+}
+
+function endRound(z,right,total){
+  const p=st(z.id);p.rounds++;S.token=1;
+  const passed=right>=5;
+  if(passed||p.rounds>=3){p.done=true;p.hard=!passed}
+  save();
+  const msg=passed?`Geschafft! Die nächste Station ist offen. Neu in deinem Garten: ${reward(z)}`:p.done?`Du hast nicht aufgegeben! Neu in deinem Garten: ${reward(z)}`:"Gut, dass du übst! Noch eine Runde, dann klappt es besser.";
+  screen("Runde fertig!",`<div class="card">${bubble(msg)}<p class="q">${right} von ${total} beim ersten Versuch ⭐</p><p class="big">${passed?"Du hast das super gemacht!":"Du warst fleißig!"} Traust du dich an die Herausforderung? 💪</p><p style="text-align:center">Sie ist freiwillig und ein bisschen knifflig. Dafür gibt es Extra-Sterne! ${medalLine()}</p><div class="row"><button id="g">💪 Ja, ich trau mich!</button><button class="main" id="h">🏡 Zum Garten</button></div></div>`);
+  wireSpeak(msg+" Traust du dich an die Herausforderung?");$("#g").onclick=()=>{S.token=0;save();pick([balloons,memory])(z)};$("#h").onclick=home;
+}
+/* ---------- Medaillen: je 3 geschaffte Herausforderungen, Wunsch wird mit den Eltern ausgesucht ---------- */
+const STEP=3,MEDALS=12;
+const medalIcon=i=>["🥉","🥈","🥇","🏆"][Math.min(i,3)];
+const clean=t=>String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+const toNext=()=>STEP-S.wins%STEP;
+/* zählt eine geschaffte Herausforderung; gibt bei neuer Medaille den Text dafür zurück */
+function win(){
+  S.wins++;save();
+  const n=S.wins/STEP;
+  if(!Number.isInteger(n)||n>MEDALS)return "";
+  const w=S.wishes[S.wins];
+  return `${medalIcon(n-1)} Neue Medaille! ${w?"Du hast dir verdient: "+clean(w):"Such dir mit deinen Eltern eine Belohnung aus."}`;
+}
+const medalLine=()=>S.wins>=STEP*MEDALS?"Du hast alle Medaillen! 🏆":`Noch ${toNext()} ${toNext()===1?"Herausforderung":"Herausforderungen"} bis zur nächsten Medaille.`;
+function medals(edit){
+  const rows=Array.from({length:MEDALS},(_,i)=>{
+    const at=(i+1)*STEP,got=S.wins>=at,w=S.wishes[at]||"";
+    const wish=edit&&!S.claimed[at]?`<input data-w="${at}" value="${clean(w)}" maxlength="60" placeholder="Unser Wunsch …" style="font:inherit;width:100%;max-width:320px;padding:6px;border:2px solid var(--acc);border-radius:10px">`:(w?clean(w):"<i>noch kein Wunsch</i>");
+    const state=S.claimed[at]?"✅ bekommen":got?(edit?`<button data-c="${at}">Als bekommen markieren</button>`:"🎉 verdient!"):`🔒 ${at} Herausforderungen`;
+    return `<tr><td style="font-size:30px;${got?"":"filter:grayscale(1);opacity:.45"}">${medalIcon(i)}</td><td>${wish}</td><td>${state}</td></tr>`}).join("");
+  screen("🏅 Meine Medaillen",`<div class="card">${bubble(`Geschafft: ${S.wins} ${S.wins===1?"Herausforderung":"Herausforderungen"}. ${medalLine()}`)}<table>${rows}</table></div>
+  <div class="card" style="text-align:center">${edit?`<button class="main" id="ws">Wünsche speichern</button>`:`<p>Wünsche trägst du zusammen mit deinen Eltern ein.</p><p>Eltern-PIN (4–6 Zahlen): <input id="mp" type="password" inputmode="numeric" maxlength="6" style="width:110px;font:inherit"> <button id="we">✏️ Wünsche eintragen</button></p><p id="mm" class="no"></p>`}</div>`);
+  wireSpeak(`${medalLine()} Deine Belohnungen suchst du mit deinen Eltern aus.`);
+  const keep=()=>{app.querySelectorAll("[data-w]").forEach(i=>S.wishes[i.dataset.w]=i.value.trim());save()};
+  if(edit){
+    $("#ws").onclick=()=>{keep();medals(false)};
+    app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{keep();S.claimed[b.dataset.c]=true;save();medals(true)});
+  }else $("#we").onclick=()=>{const v=$("#mp").value;if(!/^\d{4,6}$/.test(v)||(S.pin&&v!==S.pin)){$("#mm").textContent="Falsche PIN. Bitte 4–6 Zahlen.";return}S.pin=v;save();medals(true)};
+}
+
+function finish(z,right,total){
+  const won=right>=4,medal=won?win():"";
+  const msg=medal||(won?"Herausforderung geschafft! "+medalLine():"Gut versucht! Ab 4 Treffern beim ersten Versuch zählt die Herausforderung.");
+  screen("Geschafft!",`<div class="card">${bubble(msg)}<p class="q">${right} von ${total} ⭐</p><div class="row">${medal?`<button id="md">🏅 Meine Medaillen</button>`:""}<button class="main" id="h">🏡 Zum Garten</button></div></div>`);
+  wireSpeak(msg);$("#h").onclick=home;if(medal)$("#md").onclick=()=>medals(false);
+}
+
+/* Spiel 1: die richtige Ballon-Antwort antippen, ohne Zeitdruck */
+function balloons(z){
+  const TOTAL=6;let i=0,right=0;
+  const next=()=>{
+    if(i===TOTAL)return finish(z,right,TOTAL,()=>balloons(z));
+    const q=z.gen(zs(z.id).level);
+    let choices=q.c;
+    if(!choices){const a=q.a,w=[a+1,a+2,a+10,a-1,a-2,a-10,a+100].filter(x=>x>=0);choices=opts(a,w)}
+    let first=true,done=false;
+    screen(`🎈 Ballon ${i+1} von ${TOTAL}`,`<div class="card">${q.v||""}<div class="q">${q.q}</div><div class="sky" id="sky"></div><div class="fb" id="fb" aria-live="polite">Tippe auf den richtigen Ballon!</div></div>`,()=>zone(z));
+    const cols=["#e0567a","#7a4fd0","#2b86c5","#d9822b"];
+    choices.forEach((c,k)=>{const b=document.createElement("button");b.className="balloon";b.style.cssText=`background:${cols[k]};left:calc(${(k+.5)*100/choices.length}% - 55px);top:${R(30,200)}px;animation-delay:-${R(0,30)/10}s`;b.textContent=typeof c==="number"?fmt(c):c;
+      b.onclick=()=>{if(done)return;const good=c===q.a;if(first){record(z,q,good,c);if(good)right++;first=false}
+        if(good){done=true;i++;b.textContent="🎉";$("#fb").className="fb ok";$("#fb").textContent="Treffer!";setTimeout(()=>{if(b.isConnected)next()},1100)}
+        else{b.style.visibility="hidden";$("#fb").className="fb no";$("#fb").textContent="💡 "+q.h}};
+      $("#sky").append(b)});
+  };next();
+}
+
+/* Spiel 2: Memory mit Paaren aus Aufgabe und Ergebnis */
+function memory(z){
+  const lvl=zs(z.id).level,used=new Set(),seen=new Set(),pairs=[];
+  for(let n=0;n<600&&pairs.length<6;n++){const q=z.gen(lvl),a=String(typeof q.a==="number"?fmt(q.a):q.a);
+    if(q.v||q.c||q.q.length>24||used.has(a)||seen.has(q.q))continue;used.add(a);seen.add(q.q);pairs.push([q.q,a])}
+  if(pairs.length<6)return balloons(z); /* Orte mit langen Texten spielen Ballons */
+  const cards=shuffle(pairs.flatMap((p,i)=>[{i,t:p[0]},{i,t:p[1]}]));
+  let open=[],found=0,moves=0;
+  screen("🃏 Memory",`<div class="card">${bubble("Finde die Paare: Aufgabe und Ergebnis!")}<div class="mem">${cards.map((c,k)=>`<button data-k="${k}">✨</button>`).join("")}</div><div class="fb" id="fb" aria-live="polite"></div></div>`,()=>zone(z));
+  wireSpeak("Finde die Paare: Aufgabe und Ergebnis!");
+  app.querySelectorAll(".mem button").forEach(b=>b.onclick=()=>{
+    const c=cards[+b.dataset.k];if(open.length===2||b.classList.contains("up")||b.classList.contains("done"))return;
+    b.classList.add("up");b.innerHTML=c.t;open.push([b,c]);if(open.length<2)return;moves++;
+    const [[b1,c1],[b2,c2]]=open;
+    if(c1.i===c2.i){b1.className=b2.className="done";open=[];found++;
+      if(found===6){S.stars+=3;zs(z.id).stars+=3;const medal=win();$("#fb").className="fb ok";$("#fb").innerHTML=`Alle Paare in ${moves} Zügen! +3 ⭐<br>${medal||medalLine()}<br><button class="main" id="h">Weiter</button>`;$("#h").onclick=()=>medal?medals(false):home()}}
+    else setTimeout(()=>{[b1,b2].forEach(x=>{x.classList.remove("up");x.textContent="✨"});open=[]},1300);
+  });
+}
+
+/* ---------- Bericht für Erwachsene ---------- */
+const TX={
+ es:{title:"Para adultos",week:"Últimos 14 días",date:"Fecha",tasks:"Ejercicios",acc:"Bien a la primera",min:"Minutos",areas:"Camino (orden del libro)",area:"Estación",state:"Estado",done:"superada",hard:"pasó con dificultad",now:"actual",todo:"pendiente",skip:"antes del inicio",page:"pág.",start:"Empezar en",save:"Cambiar punto de partida",pin:"Elige o escribe el PIN de adulto",wrongpin:"PIN incorrecto",level:"Nivel (1–3)",errors:"Errores recientes",q:"Pregunta",given:"Respondió",sol:"Correcto",none:"Todavía no hay datos.",note:"Una estación se supera con 5 de 8 a la primera; tras 3 rondas se abre la siguiente y queda marcada como «pasó con dificultad». Cada ronda incluye 2 ejercicios de repaso. El orden sigue el plan de Westermann para Baden-Württemberg; las páginas son del libro de 4.º (edición 2016). Los datos se guardan solo en este navegador de este Mac.",copy:"Copiar informe",copied:"¡Copiado!",reset:"Borrar todo el progreso",sure:"Pulsa otra vez para borrar"},
+ de:{title:"Für Erwachsene",week:"Letzte 14 Tage",date:"Datum",tasks:"Aufgaben",acc:"Beim 1. Versuch",min:"Minuten",areas:"Pfad (Reihenfolge wie im Buch)",area:"Station",state:"Stand",done:"geschafft",hard:"mit Mühe",now:"aktuell",todo:"offen",skip:"vor dem Start",page:"S.",start:"Start bei",save:"Startpunkt ändern",pin:"Erwachsenen-PIN wählen oder eingeben",wrongpin:"Falsche PIN",level:"Stufe (1–3)",errors:"Letzte Fehler",q:"Frage",given:"Antwort",sol:"Richtig",none:"Noch keine Daten.",note:"Eine Station ist mit 5 von 8 beim ersten Versuch geschafft; nach 3 Runden geht es trotzdem weiter. Jede Runde enthält 2 Wiederholungsaufgaben. Die Seiten gelten für das Schulbuch 4 (Ausgabe 2016, BW). Die Daten bleiben nur in diesem Browser.",copy:"Bericht kopieren",copied:"Kopiert!",reset:"Allen Fortschritt löschen",sure:"Nochmal tippen zum Löschen"}};
+function report(lang){
+  const t=TX[lang],pct=(a,b)=>b?Math.round(a/b*100)+" %":"–";
+  const days=Object.entries(S.days).filter(([,v])=>v.tasks||v.sec).sort().reverse().slice(0,14);
+  const tbl=(head,rows)=>rows.length?`<table><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</table>`:`<p>${t.none}</p>`;
+  const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  screen("👪 "+t.title,`<div class="row"><button id="lang">${lang==="es"?"Deutsch":"Español"}</button><button id="copy">${t.copy}</button></div>
+  <div class="card"><h3>${t.week}</h3>${tbl([t.date,t.tasks,t.acc,t.min],days.map(([d,v])=>[d,v.tasks,pct(v.ok,v.tasks),Math.round(v.sec/60)]))}</div>
+  <div class="card"><h3>${t.areas}</h3>${tbl([t.area,t.state,t.tasks,t.acc],P.map((z,i)=>{const s=zs(z.id),p=st(z.id);return [`${z.ic} ${z.name}<br><small>Klasse ${z.k}${z.pages?" · "+t.page+" "+z.pages:""}</small>`,p.done?(p.hard?"⚠️ "+t.hard:"✅ "+t.done):i===current()?"▶️ "+t.now:i<S.start?t.skip:t.todo,s.n,pct(s.ok,s.n)]}))}<p><small>${t.note}</small></p>
+  <p>${t.start}: <select id="start">${P.map((z,i)=>`<option value="${i}" ${i===S.start?"selected":""}>Klasse ${z.k}: ${z.name}${z.pages?" ("+t.page+" "+z.pages+")":""}</option>`).join("")}</select></p>
+  <p>${t.pin}: <input id="pin" type="password" inputmode="numeric" maxlength="6" style="width:110px;font:inherit"> <button id="set">${t.save}</button> <span id="pm" class="no"></span></p></div>
+  <div class="card"><h3>${t.errors}</h3>${tbl([t.q,t.given,t.sol],S.wrong.slice(0,15).map(w=>[w.q,esc(w.g),typeof w.a==="number"?fmt(w.a):esc(w.a)]))}</div>
+  <div class="row"><button id="reset">${t.reset}</button></div>`);
+  $("#lang").onclick=()=>report(lang==="es"?"de":"es");
+  $("#copy").onclick=e=>{const txt=["Sternenwald "+today(),...days.map(([d,v])=>`${d}: ${v.tasks} ${t.tasks}, ${pct(v.ok,v.tasks)}, ${Math.round(v.sec/60)} ${t.min}`),"",...P.filter(z=>zs(z.id).n).map(z=>{const s=zs(z.id);return `${z.name}: ${s.n} ${t.tasks}, ${pct(s.ok,s.n)}${st(z.id).hard?" ("+t.hard+")":""}`})].join("\n");
+    navigator.clipboard&&navigator.clipboard.writeText(txt).then(()=>e.target.textContent=t.copied).catch(()=>{})};
+  const pinOk=()=>{const v=$("#pin").value;if(!/^\d{4,6}$/.test(v)||(S.pin&&v!==S.pin)){$("#pm").textContent=t.wrongpin+" (4–6)";return false}S.pin=v;save();return true};
+  $("#set").onclick=()=>{if(!pinOk())return;S.start=+$("#start").value;S.token=0;save();report(lang)};
+  let armed=false;$("#reset").onclick=e=>{if(!pinOk())return;if(!armed){armed=true;e.target.textContent=t.sure;return}S=fresh();save();home()};
+}
+
+home();
+</script>
+</body>
+</html>
