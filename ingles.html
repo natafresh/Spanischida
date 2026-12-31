@@ -123,6 +123,28 @@ input{font:inherit;padding:10px 14px;border-radius:14px;border:2px solid var(--l
 table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--line);padding:6px;text-align:left}
 .link{border:0;box-shadow:none;background:none;text-decoration:underline;font-size:15px}
 .land{background:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="200" height="190"%3E%3Cpath d="M20 30q-1-5-4-7m4 7q1-6 3-9" stroke="%2369a84a" stroke-width="1.5" fill="none"/%3E%3Cpath d="M95 70q-1-5-4-7m4 7q1-6 3-9" stroke="%2369a84a" stroke-width="1.5" fill="none"/%3E%3Cpath d="M150 25q-1-5-4-7m4 7q1-6 3-9" stroke="%2369a84a" stroke-width="1.5" fill="none"/%3E%3Cpath d="M60 130q-1-5-4-7m4 7q1-6 3-9" stroke="%2369a84a" stroke-width="1.5" fill="none"/%3E%3Cpath d="M130 150q-1-5-4-7m4 7q1-6 3-9" stroke="%2369a84a" stroke-width="1.5" fill="none"/%3E%3Cpath d="M180 110q-1-5-4-7m4 7q1-6 3-9" stroke="%2369a84a" stroke-width="1.5" fill="none"/%3E%3Ccircle cx="45" cy="85" r="2.6" fill="%23fff"/%3E%3Ccircle cx="165" cy="60" r="2.6" fill="%23ffd84d"/%3E%3Ccircle cx="110" cy="120" r="2.6" fill="%23f58fbd"/%3E%3Ccircle cx="30" cy="170" r="2.6" fill="%23fff"/%3E%3C/svg%3E'),linear-gradient(#cfe9a8,#a9d67f 40%,#bfe098);border-radius:28px;overflow:hidden}
+.printbtn{font-size:15px;white-space:nowrap}
+.zone>.printbtn{position:absolute;left:50%;top:170px;transform:translateX(-50%);z-index:3}
+.sheet{box-sizing:border-box;width:703px;max-width:100%;margin:0 auto 18px;padding:14px 18px;background:#fff;color:#000;border:1px solid #ccc;font:14px/1.35 ui-rounded,system-ui,sans-serif;text-align:left}
+.sheet h2{margin:8px 0;font-size:21px}.sheet h3{margin:10px 0 6px;font-size:15px;border-bottom:2px solid #000}
+.shead{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sheet table{width:100%;border-collapse:collapse}.sheet td{border:1px solid #999;padding:2px 8px}
+.cols{display:grid;gap:6px}.c3{grid-template-columns:repeat(3,1fr)}.c4{grid-template-columns:repeat(4,1fr)}.c5{grid-template-columns:repeat(5,1fr)}.c6{grid-template-columns:repeat(6,1fr)}
+.cell{display:flex;flex-direction:column;align-items:center;text-align:center;gap:1px}.cell p{margin:2px 0}
+.dot{width:30px;height:30px;border-radius:50%;border:1.5px solid #000}.num{font-size:20px;font-weight:700}
+.shoe svg{width:46px;height:46px;display:block}.pic svg{width:50px;height:50px;display:block}
+.wline{display:inline-block;border-bottom:1px solid #000}.wfull{width:100%;height:22px;border-bottom:1px solid #000}
+.task{margin-bottom:5px}.match{display:flex;justify-content:space-between;padding:0 90px}.match p{margin:2px 0}.match.wide{padding:0 10px}
+.draw{height:120px;border:1.5px dashed #000;border-radius:10px}
+@media print{
+  @page{size:A4;margin:12mm}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{background:#fff!important;min-height:0}
+  header,.noprint{display:none!important}
+  #app{margin:0;padding:0;max-width:none}
+  .sheet{border:0;margin:0;padding:0;width:auto;break-after:page}
+  .sheet:last-child{break-after:auto}
+}
 </style>
 </head>
 <body>
@@ -267,6 +289,52 @@ const STATIONS=[['🎨','Farben entdecken',()=>learn(0,'Die Farben','Tippe auf e
 const ISLANDS=[['Insel 1: Der Stall',0,8],['Insel 2: Die Reitschule',8,17]];
 const LATER=['🩺 Körper und Gefühle','🧸 Spielzeug','👢 Kleidung','🌦 Wetter und Wochentage','📅 Das Jahr','🏡 Familie und Freunde','🥤 Getränke','🥣 Frühstück','🍎 Obst','🐹 Haustiere','🇬🇧 London','🐄 Bauernhoftiere','🏹 Robin Hood'];
 
+/* ---------- printable sheets ---------- */
+const lines=n=>h('span',{class:'wline',style:'min-width:'+n+'px'});
+const sheet=(title,sub,...parts)=>h('section',{class:'sheet'},h('div',{class:'shead'},h('b',{},'Pony Ranch · '+title),h('span',{},'Name: ',lines(150),'  Datum: ',lines(80))),h('h2',{},sub),...parts);
+const part=(title,...body)=>h('div',{class:'part'},h('h3',{},title),...body);
+const table=rows=>h('table',{},rows.map(r=>h('tr',{},r.map(c=>h('td',{},c)))));
+const horseshoe=()=>h('div',{class:'shoe',html:'<svg viewBox="0 0 64 64"><path d="M16 56C2 36 8 6 32 6s30 30 16 50h-11c11-18 9-37-5-37s-16 19-5 37z" fill="#fff" stroke="#000" stroke-width="2"/></svg>'});
+const picture=w=>h('div',{class:'pic',html:w.i});
+/* fixed mixed order, so a printed sheet always looks the same */
+const mix=a=>a.map((x,i)=>[(i*7+3)%11+i/100,x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]);
+const scrambled=list=>list.map(([raw,de],n)=>{const words=raw.split(' '),end=words.pop();let m=mix(words);if(m.join()===words.join())m=[...words].reverse();return h('div',{class:'task'},h('div',{},(n+1)+'. '+de+'   →   '+m.join('  /  ')+'  '+end),h('div',{class:'wfull'}))});
+const gaps=w=>[...w].map((c,i)=>i%2&&c!==' '?'_':c).join(' ');
+const talking=turns=>turns.map(([q,frame,de])=>h('div',{class:'task'},h('div',{},h('b',{},q),'  ('+de.replace(/ Sag deinen Namen\./,'')+')'),h('div',{class:'wfull'})));
+function sheets(z){
+  if(z===0)return[
+    sheet('Insel 1','Das habe ich gelernt: Der Stall',
+      part('Die Farben',h('div',{class:'cols c5'},COLOURS.map(w=>h('div',{class:'cell'},h('div',{class:'dot',style:'background:'+w.c}),h('b',{},w.en),h('small',{},w.de))))),
+      part('Die Zahlen 1 bis 12',h('div',{class:'cols c6'},NUMS.map(w=>h('div',{class:'cell'},h('div',{class:'num'},String(w.n)),h('b',{},w.en),h('small',{},w.de))))),
+      part('Sich vorstellen',table(PHRASES.map(p=>[h('b',{},p.en),p.de]))),
+      part('Fragen und Antworten',table(TALK1().map(([q,frame])=>[q,frame])))),
+    sheet('Insel 1','Übungen: Farben und Zahlen',
+      part('1. Male die Hufeisen in der richtigen Farbe an.',h('div',{class:'cols c5'},mix(COLOURS).map(w=>h('div',{class:'cell'},horseshoe(),h('b',{},w.en))))),
+      part('2. Verbinde die Zahl mit dem Wort.',h('div',{class:'match'},h('div',{},NUMS.map(w=>h('p',{},w.n+'  •'))),h('div',{},mix(NUMS).map(w=>h('p',{},'•  '+w.en))))),
+      part('3. Ergänze die fehlenden Buchstaben.',h('div',{class:'cols c3'},mix(COLOURS.filter(c=>c.en!=='orange')).slice(0,6).map(w=>h('p',{},gaps(w.en)+'  ('+w.de+')'))))),
+    sheet('Insel 1','Übungen: Sätze',
+      part('1. Schreibe die Wörter in der richtigen Reihenfolge.',scrambled(SENT1)),
+      part('2. Antworte über dich und dein Pony.',talking(TALK1())),
+      part('3. Male dein Pony und schreibe seine Farbe.',h('div',{class:'draw'}),h('p',{},'My pony is ',lines(180),'. It’s ',lines(140),'.')))];
+  return[
+    sheet('Insel 2','Das habe ich gelernt: Die Reitschule',
+      part('Die Schulsachen',h('div',{class:'cols c4'},THINGS.map(w=>h('div',{class:'cell'},picture(w),h('b',{},w.en),h('small',{},w.de))))),
+      part('Wo ist die Karotte? (in · on · under)',h('div',{class:'cols c3'},PLACES.map(w=>h('div',{class:'cell'},picture(w),h('b',{},w.en),h('small',{},w.de))))),
+      part('Im Klassenzimmer',table(ORDERS.map(o=>[h('b',{},o.en),o.de])))),
+    sheet('Insel 2','Übungen: Schulsachen',
+      part('1. Schreibe das englische Wort unter jedes Bild.',h('div',{class:'cols c4'},mix(THINGS).map(w=>h('div',{class:'cell'},picture(w),h('div',{class:'wfull'}))))),
+      part('2. Wo ist die Karotte? Schreibe in, on oder under.',h('div',{class:'cols c3'},[PLACES[2],PLACES[0],PLACES[1]].map(w=>h('div',{class:'cell'},picture(w),h('p',{},'The carrot is ',lines(60),' the box.')))))),
+    sheet('Insel 2','Übungen: Sätze',
+      part('1. Verbinde den Satz mit der deutschen Bedeutung.',h('div',{class:'match wide'},h('div',{},ORDERS.map(o=>h('p',{},o.en+'  •'))),h('div',{},mix(ORDERS).map(o=>h('p',{},'•  '+o.de))))),
+      part('2. Schreibe die Wörter in der richtigen Reihenfolge.',scrambled(SENT2)),
+      part('3. Antworte über deine Schulsachen.',talking(TALK2())))];
+}
+function printing(z){
+  screen(h('div',{class:'box center noprint'},h('h2',{},'🖨 '+ISLANDS[z][0]),h('p',{},'3 Seiten: ein Merkblatt und zwei Übungsblätter.'),
+    h('div',{class:'row'},h('button',{class:'main',on:()=>window.print()},'Drucken'),h('button',{on:map},'Zur Karte'))),h('div',{class:'sheets'},sheets(z)));
+  document.getElementById('home').hidden=false;
+}
+
 /* ---------- treasure map ---------- */
 const GLYPH={
 '⭐':'<path d="M32 6l8 17 19 2-14 13 4 19-17-10-17 10 4-19L5 25l19-2z" fill="#ffc81e"/>',
@@ -313,7 +381,7 @@ function zone([title,from,to],n,z){
     if(now){const me=h('div',{class:'me'+(x>50?' left':'')},pony());extras.push(at(me,x,y))}
     else extras.push(at(art('0 0 60 70',DECOR[(i*5+z)%DECOR.length],'deco'),x<50?82:x>50?18:(j%8===1?13:87),y))});
   return h('section',{class:'zone z'+z,style:'height:'+height+'px'},trail([[50,96],...pts.slice(1)],height),
-    h('h2',{class:'sign'},title+(STATIONS.slice(from,to).every((_,j)=>S.done.includes(from+j))?' ⭐':next_locked(from)?' 🔒':'')),at(art('0 0 200 126',BUILDINGS[z],'house'),50,56),extras,nodes)}
+    !next_locked(from)&&h('button',{class:'printbtn',on:()=>printing(z)},'🖨 Blätter drucken'),h('h2',{class:'sign'},title+(STATIONS.slice(from,to).every((_,j)=>S.done.includes(from+j))?' ⭐':next_locked(from)?' 🔒':'')),at(art('0 0 200 126',BUILDINGS[z],'house'),50,56),extras,nodes)}
 
 function future(){
   const height=LATER.length*76+230,pts=[[50,0],...LATER.map((_,j)=>[XS[j%4],60+j*76]),[50,height-110]];
