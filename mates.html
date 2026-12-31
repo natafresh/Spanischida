@@ -51,6 +51,28 @@ td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left;vertical-align:to
 .hop{animation:hop 3s ease-in-out infinite}
 @keyframes hop{0%,72%,100%{transform:translateY(0)}82%{transform:translateY(-16px)}92%{transform:translateY(0)}}
 @media (prefers-reduced-motion:reduce){.neu,.hop{animation:none}}
+#pv{position:fixed;inset:0;z-index:999;overflow:auto;background:#e9e6f2;padding:12px;color:#000;font:14px/1.4 system-ui,sans-serif;text-align:left}
+body.pvopen{overflow:hidden}
+.pvbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;max-width:703px;margin:0 auto 12px}
+.pvbar span{display:flex;gap:6px;flex-wrap:wrap}.pvbar button{font:600 15px system-ui,sans-serif;padding:8px 14px;border-radius:10px;border:2px solid #555;background:#fff;color:#000;cursor:pointer;min-height:0;margin:0;box-shadow:none}
+.pvs{box-sizing:border-box;max-width:703px;margin:0 auto 16px;padding:16px 20px;background:#fff;color:#000}
+.pvs h2{margin:8px 0;font-size:21px;color:#000}.pvs h3{margin:12px 0 6px;font-size:15px;border-bottom:2px solid #000;color:#000}.pvs p{margin:4px 0;color:#000}
+.pvh{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.pvl{display:inline-block;border-bottom:1px solid #000}.pvfull{height:24px;border-bottom:1px solid #000}
+.pvs table{width:100%;border-collapse:collapse;color:#000}.pvs td{border:1px solid #999;padding:2px 8px}
+.pvg{display:grid;gap:6px 14px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}.g6{grid-template-columns:repeat(6,1fr)}
+.pvc{text-align:center;break-inside:avoid}.pvc small{display:block}
+.pvtask{break-inside:avoid;border:1px solid #bbb;border-radius:8px;padding:8px 10px}.pvtask svg{max-width:150px;height:auto;display:block;margin:4px auto}.pvtask table{margin:4px auto;width:auto}
+.pvmatch{display:flex;justify-content:space-between;padding:0 60px}.pvmatch p{margin:3px 0}
+@media print{
+  @page{size:A4;margin:12mm}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.pvopen{overflow:visible;background:#fff!important;min-height:0;padding:0;margin:0}
+  body.pvopen>*:not(#pv){display:none!important}
+  #pv{position:static;overflow:visible;background:#fff;padding:0}
+  .pvbar{display:none}
+  .pvs{margin:0;padding:0;max-width:none;break-after:page}.pvs:last-child{break-after:auto}
+}
 </style>
 </head>
 <body>
@@ -526,13 +548,15 @@ function home(){
   ${garden()}
   <div class="card">${bubble(greet)}</div>
   <div class="card"><p style="margin-top:0">🏡 ${n===0?"Schaffe deine erste Station, dann wächst etwas in deinem Garten!":n+" von "+P.length+" Überraschungen in deinem Garten"}</p><p><button id="med">🏅 Meine Medaillen</button> ${medalLine()}</p><p>Heute: ${Math.min(t,16)} / 16 Aufgaben</p><div class="bar"><i style="width:${Math.min(100,t/16*100)}%"></i></div></div>
-  ${z?`<div class="card" style="text-align:center"><div style="font-size:64px">${z.ic}</div><h2>${z.name}</h2><p>Klasse ${z.k}${z.pages?" · Buch Seite "+z.pages:""}</p><button class="main" id="go">Weiter auf dem Pfad ➡️</button></div>`:""}
+  ${z?`<div class="card" style="text-align:center"><div style="font-size:64px">${z.ic}</div><h2>${z.name}</h2><p>Klasse ${z.k}${z.pages?" · Buch Seite "+z.pages:""}</p><button class="main" id="go">Weiter auf dem Pfad ➡️</button><p><button id="print">🖨 Blätter drucken</button></p></div>`:""}
   <div class="card"><h3>Dein Sternenpfad</h3><div class="row">${path}</div></div>
+  ${z?"":`<div class="row"><button onclick="printSheets()">🖨 Blätter drucken</button></div>`}
   <div class="row"><button id="adult">👪 Für Erwachsene</button><button id="pet">🐾 Tier wechseln</button></div>`;
   wireSpeak(greet);
   $("#med").onclick=()=>medals(false);
   $("#mascot").onclick=()=>say(pick(["Schön, dass du da bist!","Zusammen schaffen wir das!","Unser Garten wird immer schöner!","Fehler sind nicht schlimm. So lernen wir!"]));
   if(z)$("#go").onclick=()=>zone(z);
+  if(z)$("#print").onclick=()=>printSheets(z.id);
   $("#adult").onclick=()=>report("es");$("#pet").onclick=welcome;scrollTo(0,0);
 }
 
@@ -696,6 +720,46 @@ function report(lang){
 }
 
 home();
+
+/* ---------- print view (shared) ---------- */
+function openPrint(title,buttons,pages,back,go){
+  closePrint();
+  const v=document.createElement('div');v.id='pv';
+  v.innerHTML=`<div class="pvbar"><b>${title}</b><span>${buttons}<button type="button" class="pvgo">🖨 ${go}</button><button type="button" class="pvx">${back}</button></span></div>${pages}`;
+  document.body.append(v);document.body.classList.add('pvopen');
+  v.querySelector('.pvgo').onclick=()=>window.print();v.querySelector('.pvx').onclick=closePrint;
+}
+function closePrint(){const v=document.getElementById('pv');if(v)v.remove();document.body.classList.remove('pvopen')}
+const pvLine=w=>`<span class="pvl" style="min-width:${w}px"></span>`;
+const pvSheet=(head,who,title,body)=>`<section class="pvs"><div class="pvh"><b>${head}</b><span>${who[0]}: ${pvLine(150)} ${who[1]}: ${pvLine(80)}</span></div><h2>${title}</h2>${body}</section>`;
+const pvPart=(t,body)=>`<h3>${t}</h3>${body}`;
+/* ---------- Blaetter zum Ausdrucken ---------- */
+const unlocked=()=>P.filter((x,i)=>st(x.id).done||i===current());
+/* die Karten einer Station einsammeln (nur Stationen mit Merkkarten haben welche) */
+function pvCards(z){
+  const d=document.createElement('div');try{z.explore(d)}catch(e){return[]}
+  const count=()=>[...d.querySelectorAll('p')].map(p=>p.textContent.trim().match(/^1 \/ (\d+)$/)).find(Boolean);
+  const m=count();if(!m)return[];
+  const out=[];for(let i=0;i<+m[1];i++){out.push(d.querySelector('p.big').innerHTML);d.querySelector('button').click()}return out;
+}
+function pvTasks(z,plan){
+  const seen=new Set(),out=[];
+  for(const[level,n]of plan){let got=0;for(let t=0;t<200&&got<n;t++){const a=z.gen(level),key=a.q+(a.v||'');if(seen.has(key))continue;seen.add(key);out.push(a);got++}}
+  return out;
+}
+function printSheets(id){
+  const list=unlocked(),z=list.find(x=>x.id===id)||list[list.length-1];
+  const head=`Sternenwald · Klasse ${z.k}${z.pages?' · Buch Seite '+z.pages:''}`,who=['Name','Datum'];
+  const tips=pvCards(z),examples=pvTasks(z,[[1,2],[2,2]]);
+  const theory=pvSheet(head,who,`Das habe ich gelernt: ${z.name}`,
+    `<p style="font-size:17px">${z.say}</p>`+(tips.length?pvPart('Merke dir',tips.map(t=>`<p>• ${t}</p>`).join('')):'')+
+    pvPart('So geht es: Beispiele',examples.map(a=>`<div class="pvtask" style="margin-bottom:6px"><p><b>${a.q}</b></p>${a.v||''}<p>Tipp: ${a.h}</p><p>${a.x}</p></div>`).join('')));
+  const tasks=pvTasks(z,[[1,4],[2,4],[3,4]]);
+  const work=pvSheet(head,who,`Übungen: ${z.name}`,`<div class="pvg g2">${tasks.map((a,i)=>`<div class="pvtask"><p><b>${i+1}.</b> ${a.q}</p>${a.v||''}${a.c?`<p>${a.c.map(c=>'☐ '+String(c).replace(/</g,'&lt;')).join(' &nbsp; ')}</p>`:'<p>Antwort: '+pvLine(110)+'</p>'}<div class="pvfull"></div></div>`).join('')}</div>`);
+  const choose=list.length>1?`<select class="pvsel" aria-label="Station wählen" style="font-size:15px;padding:6px">${list.map(x=>`<option value="${x.id}"${x===z?' selected':''}>${x.ic} ${x.name}</option>`).join('')}</select>`:'';
+  openPrint(`🖨 ${z.name}`,choose,theory+work,'Schließen','Drucken');
+  const s=document.querySelector('#pv .pvsel');if(s)s.onchange=()=>printSheets(s.value);
+}
 </script>
 </body>
 </html>

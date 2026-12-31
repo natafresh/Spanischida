@@ -16,6 +16,28 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font:400 18px/1.45 var(--body)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#pv{position:fixed;inset:0;z-index:999;overflow:auto;background:#e9e6f2;padding:12px;color:#000;font:14px/1.4 system-ui,sans-serif;text-align:left}
+body.pvopen{overflow:hidden}
+.pvbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;max-width:703px;margin:0 auto 12px}
+.pvbar span{display:flex;gap:6px;flex-wrap:wrap}.pvbar button{font:600 15px system-ui,sans-serif;padding:8px 14px;border-radius:10px;border:2px solid #555;background:#fff;color:#000;cursor:pointer;min-height:0;margin:0;box-shadow:none}
+.pvs{box-sizing:border-box;max-width:703px;margin:0 auto 16px;padding:16px 20px;background:#fff;color:#000}
+.pvs h2{margin:8px 0;font-size:21px;color:#000}.pvs h3{margin:12px 0 6px;font-size:15px;border-bottom:2px solid #000;color:#000}.pvs p{margin:4px 0;color:#000}
+.pvh{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.pvl{display:inline-block;border-bottom:1px solid #000}.pvfull{height:24px;border-bottom:1px solid #000}
+.pvs table{width:100%;border-collapse:collapse;color:#000}.pvs td{border:1px solid #999;padding:2px 8px}
+.pvg{display:grid;gap:6px 14px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}.g6{grid-template-columns:repeat(6,1fr)}
+.pvc{text-align:center;break-inside:avoid}.pvc small{display:block}
+.pvtask{break-inside:avoid;border:1px solid #bbb;border-radius:8px;padding:8px 10px}.pvtask svg{max-width:150px;height:auto;display:block;margin:4px auto}.pvtask table{margin:4px auto;width:auto}
+.pvmatch{display:flex;justify-content:space-between;padding:0 60px}.pvmatch p{margin:3px 0}
+@media print{
+  @page{size:A4;margin:12mm}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.pvopen{overflow:visible;background:#fff!important;min-height:0;padding:0;margin:0}
+  body.pvopen>*:not(#pv){display:none!important}
+  #pv{position:static;overflow:visible;background:#fff;padding:0}
+  .pvbar{display:none}
+  .pvs{margin:0;padding:0;max-width:none;break-after:page}.pvs:last-child{break-after:auto}
+}
 </style>
 </head>
 <body>
@@ -400,7 +422,8 @@ function home(){
 <p class="lead">${L('Aprende a tu ritmo. Toca una lección y haz la misión. Puedes repetirla cuando quieras.','Lerne in deinem Tempo. Tippe auf eine Lektion und mach die Mission. Du kannst sie jederzeit wiederholen.')}</p>
 ${WEEKS.map(([wes,wde,ls])=>`<h2>${L(wes,wde)}</h2><div class="grid g3">${ls.map(([num,es,de,ready])=>{
   const n=ready?stampsOf(num):0;const full=ready&&n===5;
-  return `<button class="les ${ready?'ready':''} ${full?'full':''}" ${ready?`data-a="lesson" data-n="${num}"`:'disabled'}><b>${num}</b><span>${esc(es)}<small>${ready?`<span class="stars" role="img" aria-label="${n} / 5">${[1,2,3,4,5].map(k=>`<i class="${doneOf(num)[k]?'on':''}">★</i>`).join('')}</span>`:L('Pronto','Bald')}</small><span class="g" lang="de">${esc(de)}</span></span></button>`;}).join('')}</div>`).join('')}`;
+  return `<button class="les ${ready?'ready':''} ${full?'full':''}" ${ready?`data-a="lesson" data-n="${num}"`:'disabled'}><b>${num}</b><span>${esc(es)}<small>${ready?`<span class="stars" role="img" aria-label="${n} / 5">${[1,2,3,4,5].map(k=>`<i class="${doneOf(num)[k]?'on':''}">★</i>`).join('')}</span>`:L('Pronto','Bald')}</small><span class="g" lang="de">${esc(de)}</span></span></button>`;}).join('')}</div>`).join('')}
+<h2>🖨 ${L('Hojas para imprimir','Arbeitsblätter')}</h2><p>${[1,2,3].map(n=>`<button class="say" onclick="printSheets(${n})">${L('Lección '+n,'Lektion '+n)}</button>`).join(' ')}</p>`;
 }
 
 /* ---------- lesson 1 intro ---------- */
@@ -1068,6 +1091,68 @@ function boot(d){
 }
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.ready){hot.snapshot(()=>S);hot.ready(boot);}else boot(hot&&hot.data);
+/* ---------- print view (shared) ---------- */
+function openPrint(title,buttons,pages,back,go){
+  closePrint();
+  const v=document.createElement('div');v.id='pv';
+  v.innerHTML=`<div class="pvbar"><b>${title}</b><span>${buttons}<button type="button" class="pvgo">🖨 ${go}</button><button type="button" class="pvx">${back}</button></span></div>${pages}`;
+  document.body.append(v);document.body.classList.add('pvopen');
+  v.querySelector('.pvgo').onclick=()=>window.print();v.querySelector('.pvx').onclick=closePrint;
+}
+function closePrint(){const v=document.getElementById('pv');if(v)v.remove();document.body.classList.remove('pvopen')}
+const pvLine=w=>`<span class="pvl" style="min-width:${w}px"></span>`;
+const pvSheet=(head,who,title,body)=>`<section class="pvs"><div class="pvh"><b>${head}</b><span>${who[0]}: ${pvLine(150)} ${who[1]}: ${pvLine(80)}</span></div><h2>${title}</h2>${body}</section>`;
+const pvPart=(t,body)=>`<h3>${t}</h3>${body}`;
+/* ---------- hojas para imprimir ---------- */
+function printSheets(n){
+  const both=(es,de)=>`${es}<br><small><i>${de}</i></small>`,who=['Nombre','Fecha'];
+  const head=`Mi español · Lección ${n}`;
+  const mix=a=>a.map((x,i)=>[(i*7+3)%23+i/100,x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]);
+  const grid=(c,cells)=>`<div class="pvg g${c}">${cells.map(x=>`<div class="pvc">${x}</div>`).join('')}</div>`;
+  const table=rows=>`<table>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
+  const match=(a,b)=>`<div class="pvmatch"><div>${a.map(x=>`<p>${x} &nbsp;•</p>`).join('')}</div><div>${b.map(x=>`<p>•&nbsp; ${x}</p>`).join('')}</div></div>`;
+  const task=(num,es,de,body)=>pvPart(`${num}. ${es} <small><i>${de}</i></small>`,body);
+  const sheet=(es,de,body)=>pvSheet(head,who,`${es} <small style="font-size:14px"><i>${de}</i></small>`,body);
+  const gap=()=>pvLine(90);
+  let pages='';
+  if(n===1){
+    const greet=[...GREET.map(g=>[g.es,g.rs,g.de]),...EXTRA.map((g,i)=>[g.es,g.rs,['Hallo','Tschüss','Bis morgen'][i]])];
+    pages=sheet('Saludos y nombre','Begrüßung und Name',
+        pvPart('Saludos',table(greet.map(([es,rs,de])=>[`<b>${es}</b>`,rs,de])))+
+        pvPart('Diálogo',table(DLG.map(([s,es,de])=>[s,`<b>${es}</b>`,de]))))
+      +sheet('El alfabeto y los sonidos','Alphabet und Laute',
+        pvPart('El alfabeto',grid(6,LET.map(([l,name])=>`<b style="font-size:18px">${l}</b><small>${name}</small>`)))+
+        pvPart('Sonidos especiales',table(SOUNDS.map(s=>[`<b>${s.k}</b>`,s.w,s.rs,s.de]))))
+      +sheet('Actividades','Übungen',
+        task(1,'Une el saludo con el alemán.','Verbinde.',match(greet.map(g=>g[0]),mix(greet.map(g=>g[2]))))+
+        task(2,'Completa el diálogo.','Ergänze den Dialog.',['Hola, ¿cómo te '+gap()+'?','Me '+gap()+' '+gap()+'. ¿Y tú?','Me llamo '+gap()+'. ¿Qué '+gap()+'?','Bien, '+gap()+'. ¿Y tú?'].map(x=>`<p style="line-height:2">${x}</p>`).join(''))+
+        task(3,'Completa las palabras.','Ergänze die Wörter: j, ll, ñ, rr, z, h, qu, ch, v.',grid(3,mix(SOUNDS).map(s=>`<p style="font-size:18px">${s.w.replace(s.k,' ____ ')}</p>`)))+
+        task(4,'Deletrea tu nombre.','Buchstabiere deinen Namen.',`<p style="line-height:2.4">${pvLine(420)}</p>`));
+  }else if(n===2){
+    const nums=NUM.slice(0,11),emo=['⭐','🍎','🐱','🎈','🚗','🌳'];
+    pages=sheet('Números del 0 al 10','Zahlen von 0 bis 10',
+        pvPart('Los números',table(nums.map(x=>[`<b style="font-size:18px">${x[0]}</b>`,`<b>${x[1]}</b>`,x[2],x[3]])))+
+        pvPart('La edad',table([['<b>¿Cuántos años tienes?</b>','Wie alt bist du?'],['<b>Tengo nueve años.</b>','Ich bin neun Jahre alt.']])))
+      +sheet('Actividades','Übungen',
+        task(1,'Une el número con la palabra.','Verbinde.',match(nums.map(x=>x[0]),mix(nums.map(x=>x[1]))))+
+        task(2,'Cuenta y escribe la palabra.','Zähle und schreibe das Wort.',grid(2,[7,3,9,5,2,8].map((k,i)=>`<p style="font-size:18px">${emo[i].repeat(k)}</p><p>${pvLine(110)}</p>`)))+
+        task(3,'Abre la caja fuerte: escribe las cifras.','Schreibe die Ziffern.',['siete – dos – nueve','cuatro – cero – ocho','uno – seis – diez'].map(c=>`<p style="line-height:2">${c} &nbsp;→&nbsp; ${pvLine(160)}</p>`).join(''))+
+        task(4,'Contesta.','Antworte.',`<p>¿Cuántos años tienes?</p><p style="line-height:2.4">Tengo ${pvLine(120)} años.</p>`));
+  }else{
+    const nums=NUM.slice(11,21),obj=OBJ.map(o=>[o[0],o[1],o[2],o[4]]);
+    pages=sheet('Números 11-20 y objetos','Zahlen 11-20 und Gegenstände',
+        pvPart('Los números',table(nums.map(x=>[`<b style="font-size:18px">${x[0]}</b>`,`<b>${x[1]}</b>`,x[2],x[3]])))+
+        pvPart('Tener',table(TEN.map(t=>[`${t[0]} <b>${t[1]}</b>`,t[2],t[3]])))+
+        pvPart('Mis cosas',grid(4,obj.map(([a,w,i,de])=>`<div style="font-size:30px">${i}</div><b>${a} ${w}</b><small>${de}</small>`))))
+      +sheet('Actividades','Übungen',
+        task(1,'Une el número con la palabra.','Verbinde.',match(nums.map(x=>x[0]),mix(nums.map(x=>x[1]))))+
+        task(2,'Escribe el nombre con un o una.','Schreibe das Wort mit un oder una.',grid(4,mix(obj).map(([a,w,i])=>`<div style="font-size:30px">${i}</div><p>${pvLine(110)}</p>`)))+
+        task(3,'Escribe tengo, tienes o tiene.','Setze ein.',['Yo '+gap()+' un libro.','Tú '+gap()+' una goma.','Ella '+gap()+' una mochila.'].map(x=>`<p style="line-height:2">${x}</p>`).join(''))+
+        task(4,'¿Qué tienes en tu mochila? Dibuja y escribe.','Zeichne und schreibe.',`<div style="height:90px;border:1.5px dashed #000;border-radius:10px"></div><p style="line-height:2.4">En mi mochila tengo ${pvLine(360)}</p>`));
+  }
+  openPrint(both(`Hojas de la lección ${n}`,'Arbeitsblätter'),'',pages,'Cerrar · Schließen','Imprimir · Drucken');
+}
+window.printSheets=printSheets;
 })();
 </script>
 </body>
