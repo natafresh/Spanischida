@@ -323,6 +323,36 @@ function bestVoice(all){
   return (spain.length?spain:es).slice().sort((a,b)=>score(b)-score(a))[0];
 }
 if(synth){try{speechSynthesis.getVoices();}catch(e){}}
+/* ---------- voz: elige la mejor y, si una no suena, prueba la siguiente ---------- */
+const TTS=(()=>{
+  const SKIP=/eddy|\bflo\b|grandma|grandpa|abuel|\breed\b|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|\bfred\b|junior|kathy|ralph/i;
+  const silent=new Set();let token=0,keep;
+  const chrome=/Chrome\//.test(navigator.userAgent)&&!/Edg\//.test(navigator.userAgent);
+  function ranked(lang){
+    const code=lang.slice(0,2),norm=v=>v.lang.replace('_','-');
+    const score=v=>(/natural/i.test(v.name)?60:0)+(/^Google/.test(v.name)?50:0)+(/samantha|\banna\b|m[oó]nica|kate|serena/i.test(v.name)?30:0)
+      +(/premium|enhanced|mejorada|erweitert/i.test(v.name)?(chrome?-40:40):0)+(norm(v)===lang?15:0);
+    return speechSynthesis.getVoices().filter(v=>norm(v).startsWith(code)&&!SKIP.test(v.name)&&!silent.has(v.name)).sort((a,b)=>score(b)-score(a));
+  }
+  if(window.speechSynthesis)speechSynthesis.getVoices();
+  return function(text,lang,rate){
+    if(!window.speechSynthesis)return Promise.resolve();
+    const mine=++token,list=[...ranked(lang).slice(0,3),null];
+    return new Promise(done=>{
+      function attempt(i){
+        if(mine!==token||i>=list.length)return done();
+        const v=list[i],u=keep=new SpeechSynthesisUtterance(text);u.lang=lang;u.rate=rate;if(v)u.voice=v;
+        let over=false;const next=()=>{if(over)return;over=true;if(v)silent.add(v.name);speechSynthesis.cancel();setTimeout(()=>attempt(i+1),150)};
+        const watch=setTimeout(()=>{if(mine!==token||!(speechSynthesis.speaking||speechSynthesis.pending))return done();next()},3000);
+        u.onstart=()=>clearTimeout(watch);
+        u.onend=()=>{clearTimeout(watch);if(!over)done()};
+        u.onerror=e=>{clearTimeout(watch);if(over)return;if(/interrupted|canceled|not-allowed/.test(e.error))return done();next()};
+        speechSynthesis.resume();speechSynthesis.speak(u);
+      }
+      if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(()=>attempt(0),150)}else attempt(0);
+    });
+  };
+})();
 async function sayP(text,rate){
   const r=RATE();
   if(tts&&!ttsBad){
@@ -332,7 +362,7 @@ async function sayP(text,rate){
     }
     if(!ttsBad)return;
   }
-  if(synth){await new Promise(res=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='es-ES';u.rate=r;const v=bestVoice(speechSynthesis.getVoices());if(v)u.voice=v;u.rate=S.fast?1:.92;u.onend=res;u.onerror=res;speechSynthesis.speak(u);setTimeout(res,12000);}catch(e){res();}});}
+  if(synth)await TTS(text,'es-ES',S.fast?1:.92);
 }
 const say=(t,r)=>{sayP(t,r);};
 const stopBtn=()=>`<button class="say stop" data-a="stopaudio">■ ${L('Parar','Stopp')}</button>`;

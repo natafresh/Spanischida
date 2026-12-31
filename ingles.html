@@ -202,12 +202,37 @@ const CLASH={hat:'crown',crown:'hat',cape:'blanket',blanket:'cape'};
 const wear=id=>S.worn=[...S.worn.filter(x=>x!==id&&x!==CLASH[id]),id];
 
 /* ---------- speech ---------- */
-let voice=null;
-function pickVoice(){if(!window.speechSynthesis)return;const v=speechSynthesis.getVoices().filter(x=>/^en[-_]/i.test(x.lang));
-  const names=['Daniel','Kate','Serena','Google UK English Female','Samantha','Karen','Moira'];
-  voice=names.map(n=>v.find(x=>x.name.startsWith(n))).find(Boolean)||v.find(x=>/GB/i.test(x.lang))||v[0]||null}
-if(window.speechSynthesis){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
-function say(t,slow){if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';if(voice)u.voice=voice;u.rate=slow?0.6:0.85;speechSynthesis.speak(u)}
+/* ---------- voz: elige la mejor y, si una no suena, prueba la siguiente ---------- */
+const TTS=(()=>{
+  const SKIP=/eddy|\bflo\b|grandma|grandpa|abuel|\breed\b|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|\bfred\b|junior|kathy|ralph/i;
+  const silent=new Set();let token=0,keep;
+  const chrome=/Chrome\//.test(navigator.userAgent)&&!/Edg\//.test(navigator.userAgent);
+  function ranked(lang){
+    const code=lang.slice(0,2),norm=v=>v.lang.replace('_','-');
+    const score=v=>(/natural/i.test(v.name)?60:0)+(/^Google/.test(v.name)?50:0)+(/samantha|\banna\b|m[oó]nica|kate|serena/i.test(v.name)?30:0)
+      +(/premium|enhanced|mejorada|erweitert/i.test(v.name)?(chrome?-40:40):0)+(norm(v)===lang?15:0);
+    return speechSynthesis.getVoices().filter(v=>norm(v).startsWith(code)&&!SKIP.test(v.name)&&!silent.has(v.name)).sort((a,b)=>score(b)-score(a));
+  }
+  if(window.speechSynthesis)speechSynthesis.getVoices();
+  return function(text,lang,rate){
+    if(!window.speechSynthesis)return Promise.resolve();
+    const mine=++token,list=[...ranked(lang).slice(0,3),null];
+    return new Promise(done=>{
+      function attempt(i){
+        if(mine!==token||i>=list.length)return done();
+        const v=list[i],u=keep=new SpeechSynthesisUtterance(text);u.lang=lang;u.rate=rate;if(v)u.voice=v;
+        let over=false;const next=()=>{if(over)return;over=true;if(v)silent.add(v.name);speechSynthesis.cancel();setTimeout(()=>attempt(i+1),150)};
+        const watch=setTimeout(()=>{if(mine!==token||!(speechSynthesis.speaking||speechSynthesis.pending))return done();next()},3000);
+        u.onstart=()=>clearTimeout(watch);
+        u.onend=()=>{clearTimeout(watch);if(!over)done()};
+        u.onerror=e=>{clearTimeout(watch);if(over)return;if(/interrupted|canceled|not-allowed/.test(e.error))return done();next()};
+        speechSynthesis.resume();speechSynthesis.speak(u);
+      }
+      if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(()=>attempt(0),150)}else attempt(0);
+    });
+  };
+})();
+function say(t,slow){TTS(t,'en-GB',slow?0.6:0.85)}
 
 /* ---------- helpers ---------- */
 const app=document.getElementById('app');

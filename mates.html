@@ -368,7 +368,37 @@ setInterval(()=>{if(!document.hidden&&Date.now()-lastUse<60000){day().sec+=5;sav
 const app=document.getElementById("app");
 const $=s=>app.querySelector(s);
 const pet=()=>PETS[S.pet??0];
-function say(text){if(!window.speechSynthesis)return;speechSynthesis.cancel();const d=document.createElement("div");d.innerHTML=text.replace(/<br>/g,". ").replace(/☐/g," Lücke ").replace(/·/g," mal ").replace(/ : /g," geteilt durch ").replace(/−/g," minus ");const u=new SpeechSynthesisUtterance(d.textContent);u.lang="de-DE";u.rate=.9;speechSynthesis.speak(u)}
+/* ---------- voz: elige la mejor y, si una no suena, prueba la siguiente ---------- */
+const TTS=(()=>{
+  const SKIP=/eddy|\bflo\b|grandma|grandpa|abuel|\breed\b|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|\bfred\b|junior|kathy|ralph/i;
+  const silent=new Set();let token=0,keep;
+  const chrome=/Chrome\//.test(navigator.userAgent)&&!/Edg\//.test(navigator.userAgent);
+  function ranked(lang){
+    const code=lang.slice(0,2),norm=v=>v.lang.replace('_','-');
+    const score=v=>(/natural/i.test(v.name)?60:0)+(/^Google/.test(v.name)?50:0)+(/samantha|\banna\b|m[oó]nica|kate|serena/i.test(v.name)?30:0)
+      +(/premium|enhanced|mejorada|erweitert/i.test(v.name)?(chrome?-40:40):0)+(norm(v)===lang?15:0);
+    return speechSynthesis.getVoices().filter(v=>norm(v).startsWith(code)&&!SKIP.test(v.name)&&!silent.has(v.name)).sort((a,b)=>score(b)-score(a));
+  }
+  if(window.speechSynthesis)speechSynthesis.getVoices();
+  return function(text,lang,rate){
+    if(!window.speechSynthesis)return Promise.resolve();
+    const mine=++token,list=[...ranked(lang).slice(0,3),null];
+    return new Promise(done=>{
+      function attempt(i){
+        if(mine!==token||i>=list.length)return done();
+        const v=list[i],u=keep=new SpeechSynthesisUtterance(text);u.lang=lang;u.rate=rate;if(v)u.voice=v;
+        let over=false;const next=()=>{if(over)return;over=true;if(v)silent.add(v.name);speechSynthesis.cancel();setTimeout(()=>attempt(i+1),150)};
+        const watch=setTimeout(()=>{if(mine!==token||!(speechSynthesis.speaking||speechSynthesis.pending))return done();next()},3000);
+        u.onstart=()=>clearTimeout(watch);
+        u.onend=()=>{clearTimeout(watch);if(!over)done()};
+        u.onerror=e=>{clearTimeout(watch);if(over)return;if(/interrupted|canceled|not-allowed/.test(e.error))return done();next()};
+        speechSynthesis.resume();speechSynthesis.speak(u);
+      }
+      if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(()=>attempt(0),150)}else attempt(0);
+    });
+  };
+})();
+function say(text){if(!window.speechSynthesis)return;const d=document.createElement("div");d.innerHTML=text.replace(/<br>/g,". ").replace(/☐/g," Lücke ").replace(/·/g," mal ").replace(/ : /g," geteilt durch ").replace(/−/g," minus ");TTS(d.textContent,"de-DE",.9)}
 const bubble=t=>`<div class="bubble"><span class="pet">${mascot(S.pet??0,72)}</span><p>${t}</p><button class="speak" aria-label="Vorlesen">🔊</button></div>`;
 const wireSpeak=t=>{const b=$(".speak");if(b)b.onclick=()=>say(t)};
 function screen(title,body,back=home){
